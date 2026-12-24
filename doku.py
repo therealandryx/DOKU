@@ -88,6 +88,9 @@ class Api:
         self._m.imp["novita"] = len(self.novita(True))
         self._m.salva()
 
+    def cambi(self):
+        return self._agg.cambi()
+
     def aggiorna_auto(self, si):
         self._m.imp["aggiorna"] = bool(si)
         self._m.salva()

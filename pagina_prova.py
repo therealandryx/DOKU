@@ -37,6 +37,7 @@ def finta_ricerca(permesso=False):                       # col permesso compaion
 
 
 M.cerca = finta_ricerca
+API._agg.cambi = lambda: [{"titolo": "Aggiornamento di prova", "voci": ["Una novità finta, per vedere il popup."]}]
 M.prima_volta, API._agg.pronta = False, 9         # si vedono le novità e "Aggiornamento disponibile"
 PONTE = """<script>window.pywebview={api:new Proxy({},{get:(_,k)=>k==="then"?undefined:(...a)=>fetch("/api/"+k,{method:"POST",body:JSON.stringify(a)}).then(r=>r.json())})}</script>"""
 

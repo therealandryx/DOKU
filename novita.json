@@ -1,5 +1,12 @@
 [
   {
+    "titolo": "Popup degli aggiornamenti",
+    "voci": [
+      "Quando esce una versione nuova si apre un avviso con le novità: Aggiorna ora o Più tardi.",
+      "DOKU controlla se ci sono aggiornamenti ogni mezz'ora invece che ogni 6 ore."
+    ]
+  },
+  {
     "titolo": "Schede video MSI RTX 40 e 50",
     "voci": [
       "DOKU ora le comanda da solo, con tre modi diversi: se uno non le accende prova il successivo.",

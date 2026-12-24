@@ -20,7 +20,7 @@ from pathlib import Path
 
 ULTIMA = "https://api.github.com/repos/therealandryx/DOKU/releases/latest"
 FILE = "DOKU.zip"
-OGNI = 6 * 3600
+OGNI = 1800                  # mezz'ora: GitHub accetta 60 richieste all'ora per indirizzo
 NASCOSTO = 0x08000000
 
 
@@ -91,6 +91,14 @@ class Aggiorna:
             raise ValueError("la versione nuova qui non parte")
         (self.posto / "pronto").touch()
         self.pronta = n
+
+    def cambi(self):
+        """Le novità della versione pronta che questa non ha ancora: [{"titolo", "voci"}]."""
+        try:
+            n, v = (json.loads((x / "_internal" / "novita.json").read_text("utf-8")) for x in (self.posto / "DOKU", self.app))
+            return n[:max(0, len(n) - len(v))]
+        except (OSError, ValueError):
+            return []
 
     def installa(self, riapri):
         """Da chiamare quando DOKU ha finito di chiudersi: il resto lo fa la versione nuova."""

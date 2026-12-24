@@ -67,8 +67,8 @@ dialog{margin:auto;width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 4
 dialog::backdrop{background:#060a0acc}
 dialog h2{font-size:22px;margin-bottom:6px}
 dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
-#noElenco h3{font-size:17px;margin:18px 0 8px}
-#noElenco ul{display:grid;gap:8px;padding-left:20px;font-size:16px;line-height:1.45;list-style:disc}
+#noElenco h3,#paElenco h3{font-size:17px;margin:18px 0 8px}
+#noElenco ul,#paElenco ul{display:grid;gap:8px;padding-left:20px;font-size:16px;line-height:1.45;list-style:disc}
 .gulista{margin:16px 0 4px;display:grid;gap:10px;list-style:none;padding:0}
 .gulista li{display:grid;grid-template-columns:92px 1fr;gap:12px;font-size:16px;line-height:1.4}
 .gulista b{font-weight:600}.gulista .no b{color:#ff8a94}.gulista small{display:block;color:var(--tenue);font-size:14px}
@@ -201,6 +201,12 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
   <button class="sec" id="libera" title="Chiude iCUE, Synapse, CAM e gli altri programmi che si riprendono i colori">Chiudi gli altri programmi LED</button>
 </div>
 </div>
+<dialog id="popAgg" aria-labelledby="paT">
+  <h2 id="paT"></h2>
+  <p>DOKU si chiude, si aggiorna e si riapre da solo in pochi secondi. Con Più tardi si aggiorna quando lo chiudi.</p>
+  <div id="paElenco"></div>
+  <div class="scelta"><button class="sec" id="paNo">Più tardi</button><button class="primo" id="paSi">Aggiorna ora</button></div>
+</dialog>
 <dialog id="nov" aria-labelledby="noT">
   <h2 id="noT">Novità di DOKU</h2>
   <p id="noV"></p>
@@ -583,7 +589,7 @@ $("rapporto").onclick = async () => {
   } catch { toast("Non riesco a copiare il rapporto: riprova"); } finally { b.disabled = false; b.textContent = "Manda il rapporto"; }
 };
 $("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
-$("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").lastChild.textContent = "Aggiorno…"; api.aggiorna_ora(); };
+const aggiornaOra = $("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").lastChild.textContent = "Aggiorno…"; api.aggiorna_ora(); };
 const COPIATO = "Rapporto copiato. In Discord scrivi a @andryx: Ctrl+V e invia";
 // ---------- controllo guidato ----------
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -650,15 +656,26 @@ async function guida(solo) {                 // solo = "gpu": prova soltanto la 
 }
 $("guidaApri").onclick = () => guida();
 $("ramVia").onclick = async () => { $("ramVia").disabled = true; toast("Windows chiede il permesso: scegli Sì"); S = await api.togli_ram(); mostra(); };
+const sezioni = n => n.map(x => el("section", {}, el("h3", {textContent: x.titolo}), el("ul", {}, ...x.voci.map(t => el("li", {textContent: t})))));
 async function novita(tutte) {
   const n = await api.novita(tutte); if (!n.length) { if (novita.poi) { novita.poi(); novita.poi = null; } return; }
-  $("noElenco").replaceChildren(...n.map(x => el("section", {}, el("h3", {textContent: x.titolo}), el("ul", {}, ...x.voci.map(t => el("li", {textContent: t}))))));
+  $("noElenco").replaceChildren(...sezioni(n));
   $("noV").textContent = (await api.versione()).questa ? `Ora hai la versione ${(await api.versione()).questa}.` : "Versione di prova.";
   $("nov").showModal(); $("nov").scrollTop = 0;
 }
 $("noOk").onclick = () => $("nov").close(); $("nov").onclose = () => { api.novita_viste(); if (novita.poi) { novita.poi(); novita.poi = null; } }; $("noApri").onclick = () => novita(true);
+async function popup(n) {                      // una volta per ogni versione, mai sopra un'altra finestra o l'animazione d'apertura
+  if (popup.vista === n || document.querySelector("dialog[open]") || document.body.matches(".attesa,.volo")) return;
+  popup.vista = n;
+  $("paElenco").replaceChildren(...sezioni(await api.cambi()));
+  $("paT").textContent = `È uscita la versione ${n} di DOKU`;
+  $("popAgg").showModal(); $("popAgg").scrollTop = 0; $("paSi").focus({preventScroll: true});
+}
+$("paNo").onclick = () => $("popAgg").close();
+$("paSi").onclick = () => { $("popAgg").close(); aggiornaOra(); };
 async function versione() {
   const v = await api.versione();
+  if (v.pronta) popup(v.pronta);
   $("aggOra").hidden = !v.pronta;
   $("aggV").textContent = (v.questa ? `Versione ${v.questa}` : "Versione di prova") + (v.pronta ? `. La ${v.pronta} è pronta: si installa quando chiudi DOKU.` : "");
 }
