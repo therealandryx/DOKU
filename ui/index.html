@@ -265,7 +265,7 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
       <button class="sec" id="permesso" title="Windows chiede il permesso una volta sola, poi la RAM parte con DOKU">Attiva anche la RAM</button>
       <button class="sec" id="ramVia" hidden title="La RAM non si accende più da sola. Windows chiede il permesso">Togli la RAM automatica</button>
       <button class="sec" id="guidaApri">Controllo guidato</button>
-      <button class="sec" id="rapporto" title="Copia modelli dei pezzi e registro della ricerca, da incollare in un messaggio">Copia il rapporto</button>
+      <button class="sec" id="rapporto" title="Copia modelli dei pezzi e registro della ricerca, poi apre Discord">Manda il rapporto</button>
     </div>
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
     <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
@@ -359,7 +359,7 @@ const RAPIDI = "ff0a1e ff6400 ffc800 3dff00 00ffb4 00b4ff 1428ff 7a00ff ff1ea0 f
 /* ---- collegamento col programma (nel browser: pagina_prova.py mette lo stesso window.pywebview) ---- */
 let api, S = null, pagina = "scene", sel = 0, HS = [0, 1], chiavi = {};
 let toastT;
-function toast(t) { $("toast").textContent = t; $("toast").classList.add("su"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("su"), 2600); }
+function toast(t) { $("toast").textContent = t; $("toast").classList.add("su"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("su"), Math.max(2600, t.length * 90)); }
 
 /* mentre trascini mando al massimo 12 modifiche al secondo, l'ultima sempre */
 const attese = {};
@@ -579,11 +579,12 @@ for (const [id, k] of [["csAttivo", "attivo"], ["csMorbido", "morbido"]]) $(id).
 $("intro").onchange = e => { S.entrata = e.target.checked; api.entrata(S.entrata); };
 $("rapporto").onclick = async () => {
   const b = $("rapporto"); b.disabled = true; b.textContent = "Preparo…";
-  try { if (!await api.rapporto()) throw 0; toast("Rapporto copiato: incollalo in un messaggio per Andrea");
-  } catch { toast("Non riesco a copiare il rapporto: riprova"); } finally { b.disabled = false; b.textContent = "Copia il rapporto"; }
+  try { if (!await api.rapporto()) throw 0; toast(COPIATO);
+  } catch { toast("Non riesco a copiare il rapporto: riprova"); } finally { b.disabled = false; b.textContent = "Manda il rapporto"; }
 };
 $("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
 $("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").lastChild.textContent = "Aggiorno…"; api.aggiorna_ora(); };
+const COPIATO = "Rapporto copiato. In Discord scrivi a @andryx: Ctrl+V e invia";
 // ---------- controllo guidato ----------
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 function passo(titolo, corpo, tasti) {        // mostra un passo e aspetta quale tasto viene premuto (null = finestra chiusa)
@@ -636,7 +637,7 @@ async function guida() {
         nota(p.nome, false, {gpu: "scheda video non trovata", madre: "scheda madre non trovata (alcune non hanno luci)", ram: "RAM non accesa"}[p.pezzo]);
       const male = [...esiti.values()].some(e => !e.bene), ul = el("ul", {className: "gulista"}, ...[...esiti].map(([n, e]) => el("li", {className: e.bene ? "" : "no"}, el("b", {textContent: e.bene ? "A posto" : "Da vedere"}), el("span", {}, n, el("small", {textContent: e.testo})))));
       await api.guida_fatta([...esiti].map(([n, e]) => `${n}: ${e.testo}`));
-      let c; while ((c = await passo(male ? "Quasi tutto a posto" : "Tutto a posto", [ul, ...(male ? ["Per quello che manca, copia il rapporto e incollalo in un messaggio per Andrea."] : [])], male ? [["ancora", "Ricomincia"], ["fine", "Fine"], ["copia", "Copia il rapporto"]] : [["fine", "Fine"]])) === "copia") toast(await api.rapporto() ? "Rapporto copiato" : "Non riesco a copiare: riprova");
+      let c; while ((c = await passo(male ? "Quasi tutto a posto" : "Tutto a posto", [ul, ...(male ? ["Per quello che manca, manda il rapporto ad Andrea: si apre Discord, incolli con Ctrl+V e invii."] : [])], male ? [["ancora", "Ricomincia"], ["fine", "Fine"], ["copia", "Manda il rapporto"]] : [["fine", "Fine"]])) === "copia") toast(await api.rapporto() ? COPIATO : "Non riesco a copiare: riprova");
       if (c !== "ancora") return;
       await api.cerca(false);
     }

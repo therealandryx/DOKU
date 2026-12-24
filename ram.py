@@ -73,9 +73,9 @@ def perche(mod, senza_driver, log):
         return "Per la RAM serve anche PawnIO, un driver gratuito: installalo da pawnio.eu, poi premi di nuovo il tasto della RAM."
     if "PawnIO SMBus" not in log:
         return ("PawnIO è installato ma non riesce a parlare con la scheda madre. Riavvia il PC e riprova; "
-                "se non basta, premi Copia il rapporto e mandalo ad Andrea.")
+                "se non basta, premi Manda il rapporto.")
     return ("Il driver funziona ma nessuna RAM con luci ha risposto. Chiudi iCUE e gli altri programmi LED, spegni del tutto il PC, "
-            "riaccendilo e riprova. Se non basta, premi Copia il rapporto e mandalo ad Andrea.")
+            "riaccendilo e riprova. Se non basta, premi Manda il rapporto.")
 
 
 def rapporto(stato, versione, guida=()):
@@ -90,6 +90,20 @@ def rapporto(stato, versione, guida=()):
                    "Avviso: " + (stato["avviso"] or "nessuno"), "Luci:", *(luci or ["  nessuna"]), *(["Controllo guidato:", *(f"  {x}" for x in guida)] if guida else []),
                    "USB:", *_usb(), "Registro di OpenRGB:", *utili[:150]])
     return re.sub(r"(?i)([a-z]:[\\/]users[\\/])[^\\/\s]+", r"\1...", t)      # il nome utente di Windows non serve
+
+
+def apri_discord():
+    """Apre i messaggi privati di Discord. Destinatario e messaggio li mette l'utente: Discord non permette ai programmi di scrivere al posto suo."""
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "discord"))
+        base = "discord://-"
+    except OSError:                                      # niente app: si apre nel browser
+        base = "https://discord.com"
+    try:
+        os.startfile(f"{base}/channels/@me")
+        return True
+    except OSError:
+        return False
 
 
 def copia(testo):

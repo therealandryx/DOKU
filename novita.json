@@ -1,5 +1,11 @@
 [
   {
+    "titolo": "Rapporto su Discord",
+    "voci": [
+      "\"Manda il rapporto\" copia i dettagli del PC e apre Discord: scrivi a @andryx, premi Ctrl+V e invia."
+    ]
+  },
+  {
     "titolo": "Controllo guidato e RAM automatica",
     "voci": [
       "Il controllo guidato ti fa provare ogni luce, una per una. Per rifarlo: Le tue luci, Controllo guidato.",

@@ -19,7 +19,7 @@ SE MANCA QUALCHE LUCE (scheda "Le tue luci")
 - Colori diversi o luci ferme: premi "Sincronizza le luci".
 - Strisce e ventole collegate alla scheda madre: scrivi quanti LED hanno, poi "Applica".
   Se non lo sai prova 60.
-- Se una luce non esce lo stesso: "Copia il rapporto" e incollalo in un messaggio per Andrea.
+- Se una luce non esce lo stesso: "Manda il rapporto": si apre Discord, scrivi a @andryx, Ctrl+V e invia.
 - Il "Controllo guidato" prova tutte le luci una per una e dice cosa manca.
 - RAM: installa PawnIO (gratuito) da https://pawnio.eu, poi premi "Attiva anche la RAM"
   e scegli "Sì" quando Windows chiede il permesso. Lo chiede una volta sola: DOKU mette una copia di

@@ -31,7 +31,10 @@ class Api:
         return {"questa": self._agg.versione, "pronta": self._agg.pronta}
 
     def rapporto(self):
-        return ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida))
+        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida))
+        if ok:
+            ram.apri_discord()
+        return ok
 
     def pezzi(self):
         return ram.pezzi()
