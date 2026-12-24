@@ -36,7 +36,7 @@ accendi "Attenua flash e lampi". Se in casa c'è chi soffre di epilessia fotosen
 
 AGGIORNAMENTI
 DOKU si aggiorna da solo: scarica la versione nuova da GitHub (github.com/therealandryx/DOKU) e la installa
-quando lo chiudi. Per farlo subito premi "Aggiorna DOKU", quando compare. Si spengono in "Le tue luci".
+quando lo chiudi. Per farlo subito premi "Aggiornamento disponibile", in alto a destra. Alla riapertura vedi le novità. Si spengono in "Le tue luci".
 
 PER TOGLIERLO
 In CS2 premi "Scollega CS2", chiudi DOKU e cancella la sua cartella.

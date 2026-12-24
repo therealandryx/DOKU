@@ -19,6 +19,7 @@ motore.cs2.cartella_cfg = lambda: M.cs2.cartella
 for nome, tipo, n in (("Scheda madre", "PC", 24), ("Tastiera", "PC", 90), ("Govee H618C", "Wi-Fi", 10)):
     M.orgb[nome] = motore.Luce(nome, nome, tipo, motore.np.linspace(0, 1, n), lambda rgb: None, prese=[{"i": 0, "nome": "ARGB 1", "led": 0, "max": 1024}] if nome == "Scheda madre" else ())
 API = doku.Api(M)
+M.prima_volta, API._agg.pronta = False, 9         # si vedono le novità e "Aggiornamento disponibile"
 PONTE = """<script>window.pywebview={api:new Proxy({},{get:(_,k)=>k==="then"?undefined:(...a)=>fetch("/api/"+k,{method:"POST",body:JSON.stringify(a)}).then(r=>r.json())})}</script>"""
 
 

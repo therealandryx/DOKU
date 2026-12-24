@@ -1,5 +1,6 @@
 """DOKU: scene e colori per tutte le luci. Apre la finestra e la collega al motore."""
 import ctypes
+import json
 import sys
 import time
 
@@ -28,6 +29,21 @@ class Api:
 
     def rapporto(self):
         return ram.copia(ram.rapporto(self._m.stato(), self._agg.versione))
+
+    def novita(self, tutte=False):
+        """Le novità non ancora viste (o tutte), dalla più recente. novita.json: una voce per aggiornamento, in cima l'ultima."""
+        voci = json.loads((QUI / "novita.json").read_text("utf-8"))
+        viste = self._m.imp["novita"]
+        if viste is None:                                # si conta quante ne ha già viste
+            viste = len(voci) if self._m.prima_volta else len(voci) - 1
+        if viste != self._m.imp["novita"]:
+            self._m.imp["novita"] = viste
+            self._m.salva()
+        return voci if tutte else voci[:max(0, len(voci) - viste)]
+
+    def novita_viste(self):
+        self._m.imp["novita"] = len(self.novita(True))
+        self._m.salva()
 
     def aggiorna_auto(self, si):
         self._m.imp["aggiorna"] = bool(si)

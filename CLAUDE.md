@@ -4,6 +4,7 @@ Programma Windows (Python + pywebview) che comanda le luci LED: scene, colori, C
 
 **Ogni push su `main` arriva da solo sul PC dell'amico**: GitHub (`.github/workflows/pubblica.yml`) crea DOKU.zip, controlla che parta e lo pubblica; `aggiorna.py` lo scarica e lo installa. Il solo commit non basta, serve il push. Prima di fare push:
 
+- **Aggiungi in cima a `novita.json` una voce nuova** (titolo e 1-5 frasi per chi usa DOKU, non per chi programma): DOKU la mostra alla prima apertura dopo l'aggiornamento. Non toccare le voci già pubblicate: si contano. Senza una voce nuova GitHub non pubblica.
 - `.venv\Scripts\python.exe prova_aggiorna.py`: gli aggiornamenti funzionano ancora. Se si rompe `aggiorna.py`, l'amico resta fermo e va rimandato lo zip a mano.
 - `.venv\Scripts\python.exe pagina_prova.py`: l'interfaccia su http://127.0.0.1:8791, senza toccare le luci.
 - `DOKU.bat`: il programma vero, con le luci vere.
