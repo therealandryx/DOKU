@@ -515,9 +515,15 @@ class Motore:
                 col = disegna(v["effetto"], v["colori"], v["velocita"], pos, ora - inizio) * v["forza"] * (1 - f) + col * f
         return col
 
-    def tutto(self, pos, ora):
+    def uno(self, ora):
+        """Il colore per una luce con un punto solo (le schede video MSI). Dalla scena prende il centro, così le onde ci passano sopra
+        a tempo con le altre luci: la media di un'onda resta quasi ferma. Musica e CS2 invece li riassume tutti."""
+        largo = np.linspace(0, 1, 9)
+        return self.tutto(largo, ora, np.linspace(0.4, 0.6, 9)).mean(axis=0, keepdims=True)
+
+    def tutto(self, pos, ora, scena=None):
         """La scena, la musica oppure CS2 (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
-        col = self.colori(pos, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
+        col = self.colori(pos if scena is None else scena, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
         if self.peso_m > 0 and self.peso < 1:
             col = col * (1 - self.peso_m) + self.musica.colori(pos) * self.peso_m
         if self.peso > 0:
@@ -578,7 +584,7 @@ class Motore:
                         c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
                     else:
                         k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
-                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.tutto(np.linspace(0, 1, 9), ora).mean(axis=0, keepdims=True)
+                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora)
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
