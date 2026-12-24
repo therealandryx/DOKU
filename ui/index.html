@@ -598,12 +598,12 @@ async function finita(titolo, testo) {        // aspetta la fine della ricerca
   await pausa(700); while ((S = await api.stato()).cercando && $("guida").open) await pausa(600);
   mostra(); return $("guida").open;
 }
-async function guida() {
+async function guida(solo) {                 // solo = "gpu": prova soltanto la scheda video
   if ($("guida").open) return;
   const esiti = new Map(), nota = (nome, bene, testo) => esiti.set(nome, {bene, testo});
   const g = $("guida"); g.showModal(); g.onclose = () => { passo.chiudi && passo.chiudi(); api.guida_fatta([...esiti].map(([n, e]) => `${n}: ${e.testo}`)); };
   try {
-    if (await passo("Controlliamo le tue luci", ["Ci vogliono un paio di minuti. DOKU cerca le luci, accende la RAM e fa lampeggiare ogni pezzo: tu dici se lo vedi."], [["no", "Non ora"], ["si", "Inizia"]]) !== "si") return;
+    if (await passo(...(solo === "gpu" ? ["Riproviamo la scheda video", ["Ora DOKU la comanda in un modo nuovo. Bastano pochi secondi: tu dici se la vedi lampeggiare."]] : ["Controlliamo le tue luci", ["Ci vogliono un paio di minuti. DOKU cerca le luci, accende la RAM e fa lampeggiare ogni pezzo: tu dici se lo vedi."]]), [["no", "Non ora"], ["si", "Inizia"]]) !== "si") return;
     for (;;) {
       esiti.clear();
       const pr = await api.programmi();
@@ -616,8 +616,8 @@ async function guida() {
       }
       if (!await finita("Cerco le tue luci", "Di solito bastano 20 secondi, a volte serve un minuto.")) return;
       const pezzi = await api.pezzi(), ram = pezzi.find(p => p.pezzo === "ram");
-      if (ram && ram.senza_luci) nota(ram.nome, true, "RAM senza luci: non c'è niente da accendere");
-      else while (!(S.ram && S.ram_auto)) {
+      if (solo !== "gpu" && ram && ram.senza_luci) nota(ram.nome, true, "RAM senza luci: non c'è niente da accendere");
+      else while (solo !== "gpu" && !(S.ram && S.ram_auto)) {
         if (await api.manca_pawnio()) {
           const c = await passo("Per la RAM serve PawnIO", ["È un driver gratuito che permette di parlare con la RAM. Scaricalo da pawnio.eu, installalo e torna qui."], [["no", "Salta la RAM"], ["apri", "Apri pawnio.eu"], ["si", "L'ho installato"]]);
           if (c === null) return; if (c === "apri") { api.apri_pawnio(); continue; } if (c === "no") break; if (await api.manca_pawnio()) { toast("PawnIO non risulta ancora installato"); continue; }
@@ -626,14 +626,19 @@ async function guida() {
         if (c === null) return; if (c === "no") break;
         await api.cerca(true); if (!await finita("Accendo la RAM", "Quando Windows chiede il permesso, scegli Sì. Poi serve fino a un minuto.")) return;
       }
-      const gruppi = []; S.luci.filter(l => l.led && l.attiva).forEach(l => { const x = l.pezzo === "ram" && gruppi.find(y => y.pezzo === "ram"); x ? x.id.push(l.id) : gruppi.push({nome: l.pezzo === "ram" ? "RAM" : l.nome, pezzo: l.pezzo, id: [l.id]}); });
+      const gruppi = []; S.luci.filter(l => l.led && l.attiva && (solo !== "gpu" || l.pezzo === "gpu")).forEach(l => { const x = l.pezzo === "ram" && gruppi.find(y => y.pezzo === "ram"); x ? x.id.push(l.id) : gruppi.push({nome: l.pezzo === "ram" ? "RAM" : l.nome, pezzo: l.pezzo, modi: l.modi, id: [l.id]}); });
       for (const [i, x] of gruppi.entries()) {
-        const batti = () => x.id.forEach(id => api.lampeggia(id)); batti(); const t = setInterval(batti, x.pezzo === "gpu" ? 7000 : 3200);
-        const c = await passo(`${x.nome} lampeggia?`, [`Guarda il pezzo: dovrebbe accendersi e spegnersi di bianco. Luce ${i + 1} di ${gruppi.length}.`], [["no", "No"], ["si", "Sì, lampeggia"]]);
-        clearInterval(t); x.id.forEach(id => api.lampeggia(id, false)); if (c === null) return;
-        nota(x.nome, c === "si", c === "si" ? "funziona" : "trovata, ma non lampeggia");
+        const batti = () => x.id.forEach(id => api.lampeggia(id)); let c, m = 0;
+        for (; m < x.modi; m++) {                 // le schede MSI si possono comandare in più modi: con un No provo il prossimo
+          if (x.modi > 1) await api.gpu_modo(m);
+          batti(); const t = setInterval(batti, x.pezzo === "gpu" ? 7000 : 3200);
+          c = await passo(`${x.nome} lampeggia?`, [x.modi > 1 ? `Guardala per 5 secondi: dovrebbe accendersi e spegnersi di bianco. Tentativo ${m + 1} di ${x.modi}, ognuno con comandi diversi.` : `Guarda il pezzo: dovrebbe accendersi e spegnersi di bianco. Luce ${i + 1} di ${gruppi.length}.`], [["no", "No"], ["si", "Sì, lampeggia"]]);
+          clearInterval(t); x.id.forEach(id => api.lampeggia(id, false)); if (c === null) return; if (c === "si") break;
+        }
+        if (x.modi > 1) { await api.gpu_esito(c === "si" ? m : -1); if (c !== "si") await api.gpu_modo(0); }
+        nota(x.nome, c === "si", c === "si" ? "funziona" + (x.modi > 1 ? ` (modo ${m + 1})` : "") : "trovata, ma non lampeggia" + (x.modi > 1 ? ` in nessuno dei ${x.modi} modi` : ""));
       }
-      for (const p of pezzi) if (!S.luci.some(l => l.pezzo === p.pezzo) && !p.senza_luci)
+      for (const p of pezzi) if ((solo !== "gpu" || p.pezzo === "gpu") && !S.luci.some(l => l.pezzo === p.pezzo) && !p.senza_luci)
         nota(p.nome, false, {gpu: "scheda video non trovata", madre: "scheda madre non trovata (alcune non hanno luci)", ram: "RAM non accesa"}[p.pezzo]);
       const male = [...esiti.values()].some(e => !e.bene), ul = el("ul", {className: "gulista"}, ...[...esiti].map(([n, e]) => el("li", {className: e.bene ? "" : "no"}, el("b", {textContent: e.bene ? "A posto" : "Da vedere"}), el("span", {}, n, el("small", {textContent: e.testo})))));
       await api.guida_fatta([...esiti].map(([n, e]) => `${n}: ${e.testo}`));
@@ -643,7 +648,7 @@ async function guida() {
     }
   } finally { if (g.open) g.close(); }
 }
-$("guidaApri").onclick = guida;
+$("guidaApri").onclick = () => guida();
 $("ramVia").onclick = async () => { $("ramVia").disabled = true; toast("Windows chiede il permesso: scegli Sì"); S = await api.togli_ram(); mostra(); };
 async function novita(tutte) {
   const n = await api.novita(tutte); if (!n.length) { if (novita.poi) { novita.poi(); novita.poi = null; } return; }
@@ -769,7 +774,7 @@ function entrata() {
 async function parti() {
   api = window.pywebview.api;
   S = await api.stato(); tinta(); costruisci(); mostra(); requestAnimationFrame(giro); gioco();
-  if (await api.guida_da_fare()) novita.poi = guida;
+  const daFare = await api.guida_da_fare(); if (daFare) novita.poi = () => guida(daFare);
   if (S.entrata && !calmo.matches) { entrata.poi = () => novita(false); entrata(); } else { document.body.classList.remove("attesa"); novita(false); }
   effettiCs(await api.cs2_effetti());
   versione(); setInterval(versione, 15000);

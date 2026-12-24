@@ -17,6 +17,7 @@ from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 
 import cs2
 import govee
+import msi
 import permesso as perm
 import programmi
 import ram
@@ -36,7 +37,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
@@ -104,6 +105,7 @@ class Luce:
         self.id, self.nome, self.tipo, self.pos, self.manda, self.fps = id, nome, tipo, pos, manda, fps
         self.prese, self.ram, self.lenta = list(prese), ram, fps == LENTISSIMO
         self.pezzo = pezzo                               # "gpu", "ram", "madre" o niente: serve al controllo guidato
+        self.modi = 1                                    # in quanti modi si può comandare (solo le MSI: più di uno)
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
 
@@ -129,6 +131,8 @@ class Motore:
         self.client = self.proc = None
         self.cercando, self.admin, self.avviso, self.disturbi = False, False, "", []
         self.ram_auto = perm.pronto()                    # la RAM parte da sola?
+        if msi.scheda():
+            msi.scheda().cambia(max(0, self.imp["msi"] or 0))
         self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
         self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
         if nuovo:
@@ -372,15 +376,20 @@ class Motore:
                 client = nuovo
         nuove = {}
         for nome, dev in self._nomi(client):
-            try:
-                dev.set_mode("direct")
-            except Exception:
-                pass
-            manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
+            gpu = msi.scheda() if dev.type == DeviceType.GPU and "MSI GPU V2" in (dev.metadata.description or "") else None
+            if gpu:                                      # questa la comando io: vedi msi.py
+                manda = gpu.manda
+            else:
+                try:
+                    dev.set_mode("direct")
+                except Exception:
+                    pass
+                manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
             nuove[nome] = Luce(nome, nome, "PC", posizioni(dev), manda,
                                LENTISSIMO if dev.type == DeviceType.GPU and nome.upper().startswith("MSI") else
                                15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev), dev.type == DeviceType.DRAM,
                                {DeviceType.GPU: "gpu", DeviceType.DRAM: "ram", DeviceType.MOTHERBOARD: "madre"}.get(dev.type, ""))
+            nuove[nome].modi = msi.MODI if gpu else 1
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
         if vecchio:
@@ -578,6 +587,6 @@ class Motore:
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
                     "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
-                    "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo,
+                    "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "inverti": False, "luminosita": 1.0,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k != "prese"}} for l in self.luci()]}

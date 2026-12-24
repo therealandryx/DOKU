@@ -11,6 +11,7 @@ import webview
 import aggiorna
 import cs2
 import finestra
+import msi
 import permesso
 import ram
 from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
@@ -50,12 +51,26 @@ class Api:
         return self._m.stato()
 
     def guida_da_fare(self):
-        return not self._m.imp["guida"]
+        """"tutto" la prima volta, "gpu" se c'è una scheda MSI che nessuno ha ancora visto lampeggiare, altrimenti niente."""
+        i = self._m.imp
+        return "tutto" if not i["guida"] else "gpu" if i["msi"] is None and msi.scheda() else ""
+
+    def gpu_modo(self, n):
+        """Il modo di comandare la scheda MSI (0, 1, 2) da provare adesso."""
+        if msi.scheda():
+            msi.scheda().cambia(n)
+
+    def gpu_esito(self, n):
+        """n = il modo che funziona, -1 = nessuno."""
+        self._m.imp["msi"] = max(-1, min(msi.MODI - 1, int(n)))
+        self._m.salva()
 
     def guida_fatta(self, risposte):
         """risposte: righe tipo "MSI RTX 5070: non lampeggia", finiscono nel rapporto."""
         self._guida = [str(x)[:120] for x in risposte][:40]
         self._m.imp["guida"] = True
+        if self._m.imp["msi"] is None and msi.scheda():  # finestra chiusa a metà: non lo richiede a ogni avvio
+            self._m.imp["msi"] = -1
         self._m.salva()
 
     def novita(self, tutte=False):

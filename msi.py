@@ -1,0 +1,144 @@
+"""Le schede video MSI RTX 40 e 50 (controller ITE9): DOKU le comanda da solo, attraverso il driver NVIDIA.
+OpenRGB le mette in elenco solo dal modello, senza controllare che rispondano, e non dice se un comando è fallito.
+Qui si scrive solo all'indirizzo 0x68 e solo nei registri che usa anche OpenRGB, mai in quello che salva nella scheda (0x3F):
+riavviando il PC torna tutto com'era. Non servono permessi di amministratore."""
+import ctypes
+import threading
+import time
+from ctypes import c_int32 as S32, c_ubyte as U8, c_uint32 as U32, c_void_p as P
+
+INDIRIZZO = 0x68
+IGNOTO, MODO, R, G, B, FORZA, VELOCITA, CONTROLLO = 0x2E, 0x22, 0x30, 0x31, 0x32, 0x36, 0x38, 0x46
+FERMO, FISSO = 0x1C, 0x13
+MODI = 3                     # quanti modi diversi di dare i comandi: se uno non accende la scheda si prova il successivo
+PAUSA = 0.025                # la scheda perde i comandi troppo vicini
+
+
+class _I2C(ctypes.Structure):                            # NV_I2C_INFO_V3
+    _fields_ = [("version", U32), ("display_mask", U32), ("is_ddc", U8), ("dev", U8), ("reg", ctypes.POINTER(U8)), ("reg_n", U32),
+                ("data", ctypes.POINTER(U8)), ("size", U32), ("speed", U32), ("khz", U32), ("port", U8), ("port_set", U32)]
+
+
+class _Nv:
+    def __init__(self):
+        cerca = ctypes.CDLL("nvapi64.dll").nvapi_QueryInterface
+        cerca.restype, cerca.argtypes = P, [U32]
+
+        def f(id, *arg):
+            p = cerca(id)
+            if not p:
+                raise OSError(f"NvAPI {id:08X}")
+            return ctypes.CFUNCTYPE(S32, *arg)(p)
+        self._enum = f(0xE5AC921F, ctypes.POINTER(P), ctypes.POINTER(S32))
+        self._pci = f(0x2DDFB66E, P, *[ctypes.POINTER(U32)] * 4)
+        self._scrivi = f(0x283AC65A, P, ctypes.POINTER(_I2C), ctypes.POINTER(U32))
+        self._leggi = f(0x4D7B0709, P, ctypes.POINTER(_I2C), ctypes.POINTER(U32))
+        if f(0x0150E828)():
+            raise OSError("NvAPI non parte")
+
+    def schede(self):
+        """[(scheda, produttore, modello)] di ogni scheda video NVIDIA."""
+        h, n = (P * 64)(), S32()
+        if self._enum(h, ctypes.byref(n)):
+            return []
+        fuori = []
+        for x in h[:n.value]:
+            v = [U32() for _ in range(4)]
+            if self._pci(x, *map(ctypes.byref, v)) == 0:
+                fuori.append((x, v[1].value & 0xFFFF, v[0].value >> 16))
+        return fuori
+
+    def _xfer(self, f, h, dev, reg, val):
+        r, d = U8(reg), (U8 * 32)(val)
+        i = _I2C(version=ctypes.sizeof(_I2C) | 3 << 16, dev=dev << 1, reg=ctypes.pointer(r), reg_n=1, data=ctypes.cast(d, ctypes.POINTER(U8)),
+                 size=1, speed=0xFFFF, khz=0, port=1, port_set=1)
+        return f(h, ctypes.byref(i), ctypes.byref(U32())), d[0]
+
+    def scrivi(self, h, reg, val):
+        return self._xfer(self._scrivi, h, INDIRIZZO, reg, val)[0]
+
+    def leggi(self, h, reg):
+        return self._xfer(self._leggi, h, INDIRIZZO, reg, 0)
+
+
+class Scheda:
+    """Un colore alla volta. Le scritture sono lente, quindi stanno in un filo a parte che prende sempre l'ultimo colore."""
+
+    def __init__(self, nv, h):
+        self.nv, self.h, self.modo = nv, h, 0
+        self._voglio, self._sveglia = None, threading.Condition()
+        self._pronta, self._ultima = False, 0.0
+        self.scritture, self.errori, self.codice = 0, 0, 0
+        self.prima = ""                                  # i registri com'erano prima del primo comando
+        threading.Thread(target=self._giro, daemon=True).start()
+
+    def manda(self, rgb):
+        with self._sveglia:
+            self._voglio = tuple(rgb[0])
+            self._sveglia.notify()
+
+    def cambia(self, modo):
+        self.modo, self._pronta = int(modo) % MODI, False
+
+    def _w(self, reg, val):
+        rc = self.nv.scrivi(self.h, reg, int(val))
+        self.scritture += 1
+        if rc:
+            self.errori, self.codice, self._pronta = self.errori + 1, rc, False
+        time.sleep(PAUSA)
+
+    def _colore(self, r, g, b):
+        """0: come fanno le RTX 50 SUPRIM, senza mai spegnere. 1: passando dal modo fermo. 2: come 1, col registro di controllo a zero invece che a uno."""
+        colore = ((R, r), (G, g), (B, b))
+        if self.modo == 0:
+            if not self._pronta or time.monotonic() - self._ultima > 10:
+                self._pronta = True
+                for c in ((IGNOTO, 0), (CONTROLLO, 1), (MODO, FISSO), (FORZA, 100), (VELOCITA, 0)):
+                    self._w(*c)
+            comandi = ((MODO, FISSO), *colore, (MODO, FISSO))
+        else:
+            comandi = ((CONTROLLO, 1 if self.modo == 1 else 0), (IGNOTO, 0), (MODO, FERMO), *colore, (FORZA, 100), (VELOCITA, 0), (MODO, FISSO))
+        for c in comandi:
+            self._w(*c)
+        self._ultima = time.monotonic()
+
+    def _giro(self):
+        while True:
+            with self._sveglia:
+                while self._voglio is None:
+                    self._sveglia.wait()
+                c, self._voglio = self._voglio, None
+            try:
+                self.prima = self.prima or self.registri()
+                self._colore(*c)
+            except OSError:
+                self.errori += 1
+
+    def registri(self):
+        t = []
+        for r in (MODO, IGNOTO, R, G, B, FORZA, VELOCITA, CONTROLLO):
+            rc, v = self.nv.leggi(self.h, r)
+            t.append(f"{r:02X}={v:02X}" if rc == 0 else f"{r:02X}=err{rc}")
+        return " ".join(t)
+
+    def righe(self):
+        """Per il rapporto."""
+        return [f"  modo {self.modo + 1} di {MODI}, comandi {self.scritture}, falliti {self.errori}" + (f" (codice {self.codice})" if self.errori else ""),
+                f"  prima: {self.prima or 'nessun comando mandato'}", f"  ora:   {self.registri()}"]
+
+
+_scheda, _cercata = None, False
+
+
+def scheda():
+    """La scheda MSI RTX 40/50 di questo PC, o None."""
+    global _scheda, _cercata
+    if not _cercata:
+        _cercata = True
+        try:
+            nv = _Nv()
+            h = next((h for h, prod, mod in nv.schede() if prod == 0x1462 and 0x2600 <= mod <= 0x2FFF), None)
+            _scheda = Scheda(nv, h) if h else None
+        except (OSError, AttributeError):                # niente driver NVIDIA
+            pass
+    return _scheda
