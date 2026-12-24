@@ -16,7 +16,9 @@ COLORI = (0x27, 0x28, 0x29)  # i tre colori degli effetti: un blocco di 3 byte c
 EFFETTI = {"onda": (0x08, 3), "sfuma": (0x07, 3), "meteora": (0x16, 1), "ronda": (0x05, 1)}
 VELOCI = (4, 2)              # lenta, normale
 MODI = 3                     # quanti modi diversi di dare i comandi: se uno non accende la scheda si prova il successivo
-PAUSA = 0.025                # la scheda perde i comandi troppo vicini
+RITMO = (0.2, 0.5, 0.5)     # secondi tra un colore e l'altro, per ogni modo. A 5 al secondo il chip segue, a 10 si blocca (misurato: OpenRGB, segnalazione 5857).
+                             # I modi 1 e 2 spengono i LED per un attimo a ogni colore: più di 2 al secondo sarebbero lampi
+PAUSA = 0.02                # la scheda perde i comandi troppo vicini
 
 
 class _I2C(ctypes.Structure):                            # NV_I2C_INFO_V3
@@ -72,10 +74,14 @@ class Scheda:
     def __init__(self, nv, h):
         self.nv, self.h, self.modo = nv, h, 0
         self._voglio, self._sveglia = None, threading.Condition()
-        self._pronta, self._ultima = False, 0.0
+        self._pronta, self._ultima, self._inizio, self._ripeti = False, 0.0, 0.0, None
         self.scritture, self.errori, self.codice = 0, 0, 0
         self.prima = ""                                  # i registri com'erano prima del primo comando
         threading.Thread(target=self._giro, daemon=True).start()
+
+    @property
+    def ritmo(self):
+        return RITMO[self.modo]
 
     def manda(self, rgb):
         with self._sveglia:
@@ -103,12 +109,12 @@ class Scheda:
         colore = ((R, r), (G, g), (B, b))
         if self.modo == 0:
             if not self._pronta or time.monotonic() - self._ultima > 10:
-                self._pronta = True
+                self._pronta = True                      # se una scrittura fallisce _w lo rimette a False
                 for c in ((IGNOTO, 0), (CONTROLLO, 1), (MODO, FISSO), (FORZA, 100), (VELOCITA, 0)):
                     self._w(*c)
-            comandi = ((MODO, FISSO), *colore, (MODO, FISSO))
+            comandi = (*colore, (MODO, FISSO))           # il colore si vede quando si riscrive il modo
         else:
-            comandi = ((CONTROLLO, 1 if self.modo == 1 else 0), (IGNOTO, 0), (MODO, FERMO), *colore, (FORZA, 100), (VELOCITA, 0), (MODO, FISSO))
+            comandi = ((CONTROLLO, 1 if self.modo == 1 else 0), (IGNOTO, 0), (FORZA, 100), (VELOCITA, 0), (MODO, FERMO), *colore, (MODO, FISSO))
         for c in comandi:
             self._w(*c)
         self._ultima = time.monotonic()
@@ -134,8 +140,15 @@ class Scheda:
         while True:
             with self._sveglia:
                 while self._voglio is None:
-                    self._sveglia.wait()
+                    if not self._sveglia.wait(1 if self._ripeti else None) and self._ripeti:
+                        self._voglio = self._ripeti      # da un secondo non cambia: lo ripeto una volta, nel caso il chip l'avesse perso
+                fermo = self._voglio is self._ripeti
+            time.sleep(max(0.0, self._inizio + self.ritmo - time.monotonic()))
+            with self._sveglia:                          # intanto può essere arrivato un colore più nuovo
+                fermo = fermo and self._voglio is self._ripeti
                 c, self._voglio = self._voglio, None
+            self._ripeti = None if fermo or isinstance(c[0], str) or self.modo else c
+            self._inizio = time.monotonic()
             try:
                 self.prima = self.prima or self.registri()
                 (self._effetto if isinstance(c[0], str) else self._colore)(*c)

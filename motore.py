@@ -561,14 +561,14 @@ class Motore:
         self.peso_m = min(1.0, max(0.0, self.peso_m + (0.08 if suona else -0.08)))
         with self.lock:
             for l in self.luci():
-                if not len(l.pos) or m - l.quando < 1 / l.fps - 0.005:
+                if not len(l.pos) or m - l.quando < (l.scheda.ritmo if l.scheda else 1 / l.fps) - 0.005:
                     continue
                 d = self.imp["dispositivi"].get(l.id, {})
                 p = punti(d) if l.scheda else PUNTI
                 if p["effetto"] in msi.EFFETTI and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
                     forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0)))
                     e = (p["effetto"], self._tinta(np.array(p["colori"], float), 1.0).astype(int).tolist(), forza, p["veloce"], p["contrario"])
-                    if e != l.eff:
+                    if e != l.eff and m - l.quando > 0.995:      # ogni volta riparte da capo
                         l.scheda.effetto(*e)
                         l.eff, l.ultimo, l.quando = e, None, m
                     continue
@@ -582,7 +582,7 @@ class Motore:
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
-                    if l.ultimo and np.abs(c - v).max() < (14 if c.any() else 1):
+                    if l.ultimo and np.abs(c - v).max() < (14 if c.any() and not l.scheda else 1):
                         continue
                 elif m < l.lampo:                        # "Quale è?": tre bagliori bianchi
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
