@@ -1,6 +1,7 @@
 """Solo per sviluppo: l'interfaccia nel browser (http://127.0.0.1:8791), col motore vero ma senza toccare le luci."""
 import json
 import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -19,6 +20,21 @@ motore.cs2.cartella_cfg = lambda: M.cs2.cartella
 for nome, tipo, n in (("Scheda madre", "PC", 24), ("Tastiera", "PC", 90), ("Govee H618C", "Wi-Fi", 10)):
     M.orgb[nome] = motore.Luce(nome, nome, tipo, motore.np.linspace(0, 1, n), lambda rgb: None, prese=[{"i": 0, "nome": "ARGB 1", "led": 0, "max": 1024}] if nome == "Scheda madre" else ())
 API = doku.Api(M)
+M.orgb["MSI GeForce RTX 5070 Gaming Trio"] = motore.Luce("MSI GeForce RTX 5070 Gaming Trio", "MSI GeForce RTX 5070 Gaming Trio", "PC", motore.np.array([0.5]), lambda rgb: None, 1, pezzo="gpu")
+doku.ram.pezzi = lambda: [{"pezzo": "madre", "nome": "MSI B850 di prova"}, {"pezzo": "gpu", "nome": "MSI RTX 5070"}, {"pezzo": "ram", "nome": "Corsair CMH32GX5M2B6000C30", "senza_luci": False}]
+doku.ram.manca_pawnio = lambda: False
+
+
+def finta_ricerca(permesso=False):                       # col permesso compaiono due RAM
+    M.cercando = True
+    if permesso:
+        M.ram_auto = True
+        for n in ("Corsair Vengeance RGB DDR5", "Corsair Vengeance RGB DDR5 (2)"):
+            M.orgb[n] = motore.Luce(n, n, "PC", motore.np.linspace(0, 1, 10), lambda rgb: None, 15, ram=True, pezzo="ram")
+    threading.Timer(1.5, lambda: setattr(M, "cercando", False)).start()
+
+
+M.cerca = finta_ricerca
 M.prima_volta, API._agg.pronta = False, 9         # si vedono le novità e "Aggiornamento disponibile"
 PONTE = """<script>window.pywebview={api:new Proxy({},{get:(_,k)=>k==="then"?undefined:(...a)=>fetch("/api/"+k,{method:"POST",body:JSON.stringify(a)}).then(r=>r.json())})}</script>"""
 

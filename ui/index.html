@@ -69,10 +69,14 @@ dialog h2{font-size:22px;margin-bottom:6px}
 dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
 #noElenco h3{font-size:17px;margin:18px 0 8px}
 #noElenco ul{display:grid;gap:8px;padding-left:20px;font-size:16px;line-height:1.45;list-style:disc}
-#prElenco{margin:16px 0;display:grid;gap:4px}
-#prElenco label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
-#prElenco input{width:20px;height:20px;accent-color:var(--rosso);flex:none}
-#prElenco small{display:block;color:var(--tenue);font-size:14px}
+.gulista{margin:16px 0 4px;display:grid;gap:10px;list-style:none;padding:0}
+.gulista li{display:grid;grid-template-columns:92px 1fr;gap:12px;font-size:16px;line-height:1.4}
+.gulista b{font-weight:600}.gulista .no b{color:#ff8a94}.gulista small{display:block;color:var(--tenue);font-size:14px}
+#guC p{margin-top:8px}#guida .scelta{flex-wrap:wrap}
+#prElenco,.spunte{margin:16px 0;display:grid;gap:4px}
+#prElenco label,.spunte label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+#prElenco input,.spunte input{width:20px;height:20px;accent-color:var(--rosso);flex:none}
+#prElenco small,.spunte small{display:block;color:var(--tenue);font-size:14px}
 .scelta{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 nav button{height:40px;padding:0 16px;border-radius:10px;color:var(--tenue);font-size:17px}
 nav button:hover{color:var(--testo)}
@@ -203,6 +207,11 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
   <div id="noElenco"></div>
   <div class="scelta"><button class="primo" id="noOk">Ho capito</button></div>
 </dialog>
+<dialog id="guida" aria-labelledby="guT">
+  <h2 id="guT"></h2>
+  <div id="guC" aria-live="polite"></div>
+  <div class="scelta" id="guB"></div>
+</dialog>
 <dialog id="prog" aria-labelledby="prT">
   <h2 id="prT">Chiudi gli altri programmi LED</h2>
   <p>Questi programmi sono aperti e possono riprendersi i colori. Togli la spunta a quelli che vuoi tenere.</p>
@@ -253,7 +262,9 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
     <div id="lista"></div>
     <div class="fondo">
       <button class="sec" id="cerca">Cerca di nuovo</button>
-      <button class="sec" id="permesso" title="Windows chiede il permesso di amministratore">Attiva anche la RAM</button>
+      <button class="sec" id="permesso" title="Windows chiede il permesso una volta sola, poi la RAM parte con DOKU">Attiva anche la RAM</button>
+      <button class="sec" id="ramVia" hidden title="La RAM non si accende più da sola. Windows chiede il permesso">Togli la RAM automatica</button>
+      <button class="sec" id="guidaApri">Controllo guidato</button>
       <button class="sec" id="rapporto" title="Copia modelli dei pezzi e registro della ricerca, da incollare in un messaggio">Copia il rapporto</button>
     </div>
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
@@ -515,7 +526,7 @@ function mostra() {
       ? el("div", {className: "vuoto"}, el("h2", {textContent: "Cerco le tue luci"}), el("p", {textContent: "La prima volta può volerci mezzo minuto."}))
       : (() => { const d = el("div", {className: "vuoto"}, el("h2", {textContent: "Nessuna luce trovata"})), ul = el("ul"); ul.append(el("li", {textContent: "Luci del PC: chiudi i programmi delle marche (iCUE, Synapse, CAM…) e premi Cerca di nuovo."}), el("li", {textContent: "Govee: nell'app Govee Home apri la luce, poi Impostazioni, e accendi Controllo LAN."}), el("li", {textContent: "RAM e alcune schede madri: premi Attiva anche la RAM e poi Sì quando Windows chiede il permesso."})); d.append(ul); return d; })()])));
     S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r && r.agg) r.agg(l); });
-    $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram; $("permesso").textContent = S.admin ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
+    $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram && S.ram_auto; $("ramVia").hidden = !S.ram_auto; $("ramVia").disabled = S.cercando; $("permesso").textContent = S.ram_auto ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
     $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
     $("chiusura").checked = S.alla_chiusura === "spegni";
   }
@@ -573,13 +584,73 @@ $("rapporto").onclick = async () => {
 };
 $("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
 $("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").lastChild.textContent = "Aggiorno…"; api.aggiorna_ora(); };
+// ---------- controllo guidato ----------
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+function passo(titolo, corpo, tasti) {        // mostra un passo e aspetta quale tasto viene premuto (null = finestra chiusa)
+  $("guT").textContent = titolo; $("guC").replaceChildren(...corpo.map(c => typeof c === "string" ? el("p", {textContent: c}) : c));
+  return new Promise(ok => { passo.chiudi = () => ok(null);
+    $("guB").replaceChildren(...tasti.map(([id, testo], i) => el("button", {type: "button", className: i === tasti.length - 1 ? "primo" : "sec", textContent: testo, onclick: () => ok(id)})));
+    if (tasti.length) $("guB").lastChild.focus(); });
+}
+async function finita(titolo, testo) {        // aspetta la fine della ricerca
+  passo(titolo, [testo], []);
+  await pausa(700); while ((S = await api.stato()).cercando && $("guida").open) await pausa(600);
+  mostra(); return $("guida").open;
+}
+async function guida() {
+  if ($("guida").open) return;
+  const esiti = new Map(), nota = (nome, bene, testo) => esiti.set(nome, {bene, testo});
+  const g = $("guida"); g.showModal(); g.onclose = () => { passo.chiudi && passo.chiudi(); api.guida_fatta([...esiti].map(([n, e]) => `${n}: ${e.testo}`)); };
+  try {
+    if (await passo("Controlliamo le tue luci", ["Ci vogliono un paio di minuti. DOKU cerca le luci, accende la RAM e fa lampeggiare ogni pezzo: tu dici se lo vedi."], [["no", "Non ora"], ["si", "Inizia"]]) !== "si") return;
+    for (;;) {
+      esiti.clear();
+      const pr = await api.programmi();
+      if (pr.length) {
+        const box = el("div", {className: "spunte"}, ...pr.map(x => { const t = el("span", {}, x.nome); if (x.nota) t.append(el("small", {textContent: x.nota})); return el("label", {}, el("input", {type: "checkbox", value: x.nome, checked: true}), t); }));
+        const c = await passo("Altri programmi comandano i LED", ["Possono riprendersi i colori. Togli la spunta a quelli che vuoi tenere: tornano al prossimo avvio del PC.", box], [["no", "Lasciali aperti"], ["si", "Chiudi quelli scelti"]]);
+        if (c === null) return;
+        const scelti = [...box.querySelectorAll("input:checked")].map(i => i.value);
+        if (c === "si" && scelti.length) { passo("Altri programmi comandano i LED", ["Li chiudo. Se Windows chiede il permesso, scegli Sì."], []); const r = await api.chiudi_programmi(scelti); if (r.rimasti.length) nota(r.rimasti.join(", "), false, "ancora aperto, può riprendersi i colori"); }
+      }
+      if (!await finita("Cerco le tue luci", "Di solito bastano 20 secondi, a volte serve un minuto.")) return;
+      const pezzi = await api.pezzi(), ram = pezzi.find(p => p.pezzo === "ram");
+      if (ram && ram.senza_luci) nota(ram.nome, true, "RAM senza luci: non c'è niente da accendere");
+      else while (!(S.ram && S.ram_auto)) {
+        if (await api.manca_pawnio()) {
+          const c = await passo("Per la RAM serve PawnIO", ["È un driver gratuito che permette di parlare con la RAM. Scaricalo da pawnio.eu, installalo e torna qui."], [["no", "Salta la RAM"], ["apri", "Apri pawnio.eu"], ["si", "L'ho installato"]]);
+          if (c === null) return; if (c === "apri") { api.apri_pawnio(); continue; } if (c === "no") break; if (await api.manca_pawnio()) { toast("PawnIO non risulta ancora installato"); continue; }
+        }
+        const c = await passo(S.ram ? "Facciamo partire la RAM da sola" : "Accendiamo la RAM", [S.ram_auto && S.avviso ? S.avviso : "Windows chiede il permesso: scegli Sì. Lo chiede solo questa volta, poi la RAM si accende insieme a DOKU."], [["no", "Salta la RAM"], ["si", S.ram_auto ? "Riprova" : "Accendi la RAM"]]);
+        if (c === null) return; if (c === "no") break;
+        await api.cerca(true); if (!await finita("Accendo la RAM", "Quando Windows chiede il permesso, scegli Sì. Poi serve fino a un minuto.")) return;
+      }
+      const gruppi = []; S.luci.filter(l => l.led && l.attiva).forEach(l => { const x = l.pezzo === "ram" && gruppi.find(y => y.pezzo === "ram"); x ? x.id.push(l.id) : gruppi.push({nome: l.pezzo === "ram" ? "RAM" : l.nome, pezzo: l.pezzo, id: [l.id]}); });
+      for (const [i, x] of gruppi.entries()) {
+        const batti = () => x.id.forEach(id => api.lampeggia(id)); batti(); const t = setInterval(batti, x.pezzo === "gpu" ? 7000 : 3200);
+        const c = await passo(`${x.nome} lampeggia?`, [`Guarda il pezzo: dovrebbe accendersi e spegnersi di bianco. Luce ${i + 1} di ${gruppi.length}.`], [["no", "No"], ["si", "Sì, lampeggia"]]);
+        clearInterval(t); x.id.forEach(id => api.lampeggia(id, false)); if (c === null) return;
+        nota(x.nome, c === "si", c === "si" ? "funziona" : "trovata, ma non lampeggia");
+      }
+      for (const p of pezzi) if (!S.luci.some(l => l.pezzo === p.pezzo) && !p.senza_luci)
+        nota(p.nome, false, {gpu: "scheda video non trovata", madre: "scheda madre non trovata (alcune non hanno luci)", ram: "RAM non accesa"}[p.pezzo]);
+      const male = [...esiti.values()].some(e => !e.bene), ul = el("ul", {className: "gulista"}, ...[...esiti].map(([n, e]) => el("li", {className: e.bene ? "" : "no"}, el("b", {textContent: e.bene ? "A posto" : "Da vedere"}), el("span", {}, n, el("small", {textContent: e.testo})))));
+      await api.guida_fatta([...esiti].map(([n, e]) => `${n}: ${e.testo}`));
+      let c; while ((c = await passo(male ? "Quasi tutto a posto" : "Tutto a posto", [ul, ...(male ? ["Per quello che manca, copia il rapporto e incollalo in un messaggio per Andrea."] : [])], male ? [["ancora", "Ricomincia"], ["fine", "Fine"], ["copia", "Copia il rapporto"]] : [["fine", "Fine"]])) === "copia") toast(await api.rapporto() ? "Rapporto copiato" : "Non riesco a copiare: riprova");
+      if (c !== "ancora") return;
+      await api.cerca(false);
+    }
+  } finally { if (g.open) g.close(); }
+}
+$("guidaApri").onclick = guida;
+$("ramVia").onclick = async () => { $("ramVia").disabled = true; toast("Windows chiede il permesso: scegli Sì"); S = await api.togli_ram(); mostra(); };
 async function novita(tutte) {
-  const n = await api.novita(tutte); if (!n.length) return;
+  const n = await api.novita(tutte); if (!n.length) { if (novita.poi) { novita.poi(); novita.poi = null; } return; }
   $("noElenco").replaceChildren(...n.map(x => el("section", {}, el("h3", {textContent: x.titolo}), el("ul", {}, ...x.voci.map(t => el("li", {textContent: t}))))));
   $("noV").textContent = (await api.versione()).questa ? `Ora hai la versione ${(await api.versione()).questa}.` : "Versione di prova.";
   $("nov").showModal(); $("nov").scrollTop = 0;
 }
-$("noOk").onclick = () => $("nov").close(); $("nov").onclose = () => api.novita_viste(); $("noApri").onclick = () => novita(true);
+$("noOk").onclick = () => $("nov").close(); $("nov").onclose = () => { api.novita_viste(); if (novita.poi) { novita.poi(); novita.poi = null; } }; $("noApri").onclick = () => novita(true);
 async function versione() {
   const v = await api.versione();
   $("aggOra").hidden = !v.pronta;
@@ -697,6 +768,7 @@ function entrata() {
 async function parti() {
   api = window.pywebview.api;
   S = await api.stato(); tinta(); costruisci(); mostra(); requestAnimationFrame(giro); gioco();
+  if (await api.guida_da_fare()) novita.poi = guida;
   if (S.entrata && !calmo.matches) { entrata.poi = () => novita(false); entrata(); } else { document.body.classList.remove("attesa"); novita(false); }
   effettiCs(await api.cs2_effetti());
   versione(); setInterval(versione, 15000);

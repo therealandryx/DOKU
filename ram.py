@@ -26,6 +26,29 @@ def moduli():
     return _cim("Win32_PhysicalMemory", "Manufacturer", "PartNumber")
 
 
+def pezzi():
+    """I pezzi del PC che possono avere luci: [{"pezzo", "nome"}]. Le schede video finte e quelle dentro al processore no."""
+    p = [{"pezzo": "madre", "nome": n} for n in _cim("Win32_BaseBoard", "Manufacturer", "Product") if n]
+    for r in _cim("Win32_VideoController", "PNPDeviceID", "Name"):
+        id, _, nome = r.partition(" ")
+        if id.upper().startswith("PCI") and not re.search(r"Radeon\(TM\) Graphics|Intel\(R\) (UHD|HD|Iris|Graphics)", nome):
+            p.append({"pezzo": "gpu", "nome": ("MSI " if "1462&REV" in id.upper() else "") + nome})
+    m = moduli()
+    if m:
+        p.append({"pezzo": "ram", "nome": m[0], "senza_luci": all(x.split()[-1].upper().startswith("CMK") for x in m if x)})
+    return p
+
+
+def _usb():
+    """Codici dei dispositivi USB (senza numeri di serie): servono per aggiungere quelli che OpenRGB non conosce."""
+    visti = {}
+    for r in _cim("Win32_PnPEntity", "DeviceID", "Name"):
+        t = re.match(r"USB\\VID_(\w{4})&PID_(\w{4})\S*\s*(.*)", r)
+        if t:
+            visti.setdefault(f"{t[1]}:{t[2]}", t[3])
+    return [f"  {k} {v}" for k, v in sorted(visti.items())]
+
+
 def registro():
     try:
         return max(REGISTRI.glob("OpenRGB_*.log"), key=lambda f: f.stat().st_mtime).read_text("utf-8", errors="replace")
@@ -55,16 +78,17 @@ def perche(mod, senza_driver, log):
             "riaccendilo e riprova. Se non basta, premi Copia il rapporto e mandalo ad Andrea.")
 
 
-def rapporto(stato, versione):
+def rapporto(stato, versione, guida=()):
     luci = [f"  {l['nome']} ({l['tipo']}, {l['led']} LED{'' if l['attiva'] else ', spenta'})" for l in stato["luci"]]
     log = registro()
     utili = [r for r in log.splitlines() if re.search(r"PawnIO|I2C interface|Registering RGB|DRAM|\[Error|\[Warning|Commit|Detection completed", r) and "NetworkServer" not in r]
     t = "\n".join([f"DOKU {versione}, amministratore: {'sì' if stato['admin'] else 'no'}, PawnIO: {'manca' if manca_pawnio() else 'installato'}",
                    "Scheda madre: " + "; ".join(_cim("Win32_BaseBoard", "Manufacturer", "Product")),
                    "Processore: " + "; ".join(_cim("Win32_Processor", "Name")),
-                   "Scheda video: " + "; ".join(_cim("Win32_VideoController", "Name")),
+                   "Scheda video: " + "; ".join(re.sub(r"\\(VEN\S+?)?(\\\S+)? ", r" \1 ", x + " ").strip() for x in _cim("Win32_VideoController", "PNPDeviceID", "Name")),
                    "RAM: " + "; ".join(moduli()), "Altri programmi LED: " + (", ".join(stato["disturbi"]) or "nessuno"),
-                   "Avviso: " + (stato["avviso"] or "nessuno"), "Luci:", *(luci or ["  nessuna"]), "Registro di OpenRGB:", *utili[:150]])
+                   "Avviso: " + (stato["avviso"] or "nessuno"), "Luci:", *(luci or ["  nessuna"]), *(["Controllo guidato:", *(f"  {x}" for x in guida)] if guida else []),
+                   "USB:", *_usb(), "Registro di OpenRGB:", *utili[:150]])
     return re.sub(r"(?i)([a-z]:[\\/]users[\\/])[^\\/\s]+", r"\1...", t)      # il nome utente di Windows non serve
 
 

@@ -1,9 +1,9 @@
 """I programmi che si riprendono i LED: li trova e, se l'utente vuole, li chiude (servizi di Windows compresi)."""
 import csv
-import ctypes
 import subprocess
 import time
-from ctypes import wintypes as w
+
+import permesso
 
 NASCOSTO = 0x08000000        # CREATE_NO_WINDOW
 VENTOLE = "gestisce anche ventole e temperature"
@@ -84,13 +84,6 @@ def chiudi(nomi, miei=()):
     return sorted(r)
 
 
-class _Info(ctypes.Structure):
-    _fields_ = [("cbSize", w.DWORD), ("fMask", w.ULONG), ("hwnd", w.HWND), ("lpVerb", w.LPCWSTR), ("lpFile", w.LPCWSTR),
-                ("lpParameters", w.LPCWSTR), ("lpDirectory", w.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", w.HINSTANCE),
-                ("lpIDList", ctypes.c_void_p), ("lpClass", w.LPCWSTR), ("hkeyClass", w.HKEY), ("dwHotKey", w.DWORD),
-                ("hIcon", w.HANDLE), ("hProcess", w.HANDLE)]
-
-
 def comando(exe):
     """Ferma i servizi che girano in quei processi (altrimenti Windows li riapre), poi i processi. Non li disattiva."""
     n = ",".join(f"'{e}'" for e in exe)                  # nomi presi solo da PROGRAMMI
@@ -100,10 +93,4 @@ def comando(exe):
 
 
 def _da_amministratore(exe):
-    i = _Info(fMask=0x40, lpVerb="runas", lpFile="powershell.exe", lpParameters=f'-NoProfile -Command "{comando(exe)}"', nShow=0)
-    i.cbSize = ctypes.sizeof(i)
-    k = ctypes.windll.kernel32
-    k.WaitForSingleObject.argtypes, k.CloseHandle.argtypes = [w.HANDLE, w.DWORD], [w.HANDLE]
-    if ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(i)) and i.hProcess:
-        k.WaitForSingleObject(i.hProcess, 40000)
-        k.CloseHandle(i.hProcess)
+    permesso.elevato("powershell.exe", f'-NoProfile -Command "{comando(exe)}"', 40)

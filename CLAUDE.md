@@ -13,4 +13,5 @@ Regole:
 - Nessun effetto lampeggia più di 3 volte al secondo (epilessia).
 - Gli effetti sono scritti due volte, `effetti.py` e `ui/index.html`: vanno cambiati insieme.
 - Il repository è pubblico: niente dati personali, password o token.
+- La RAM usa la copia di OpenRGB in `Programmi\DOKU` (vedi `permesso.py`): se si cambia `OpenRGB/`, va rifatto il permesso sul PC dell'amico.
 - `DOKU.exe.config` serve: senza, .NET rifiuta le librerie scaricate da internet.

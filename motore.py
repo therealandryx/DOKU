@@ -17,6 +17,7 @@ from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 
 import cs2
 import govee
+import permesso as perm
 import programmi
 import ram
 from effetti import disegna
@@ -35,7 +36,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
@@ -99,9 +100,10 @@ def prese(dev):
 class Luce:
     """Una luce (di OpenRGB o Govee), con le regolazioni che ha scelto l'utente."""
 
-    def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=(), ram=False):
+    def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=(), ram=False, pezzo=""):
         self.id, self.nome, self.tipo, self.pos, self.manda, self.fps = id, nome, tipo, pos, manda, fps
         self.prese, self.ram, self.lenta = list(prese), ram, fps == LENTISSIMO
+        self.pezzo = pezzo                               # "gpu", "ram", "madre" o niente: serve al controllo guidato
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
 
@@ -126,6 +128,7 @@ class Motore:
         self.orgb, self.gv = {}, {}
         self.client = self.proc = None
         self.cercando, self.admin, self.avviso, self.disturbi = False, False, "", []
+        self.ram_auto = perm.pronto()                    # la RAM parte da sola?
         self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
         self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
         if nuovo:
@@ -198,7 +201,7 @@ class Motore:
             self.cercando = False
         if self.rifai and self.vivo:                     # è caduto proprio mentre cercavo
             self.rifai = False
-            self.cerca(self.admin)
+            self.cerca()
 
     def _cerca_disturbi(self):
         try:
@@ -235,17 +238,14 @@ class Motore:
                 self.avviso = "Manca OpenRGB, il componente che comanda le luci del PC. Senza funzionano solo le luci Wi-Fi."
                 return
             avvio = time.time()
-            if permesso:
+            if permesso:                                 # si chiede una volta sola: poi ci pensa l'attività di Windows
                 self._stacca()
                 self._ferma_openrgb()
-                q = lambda x: "'" + str(x).replace("'", "''") + "'"
-                # prima chiude quello di un tentativo precedente, che da utente normale non si può chiudere
-                cmd = (f"Stop-Process -Name OpenRGB -Force -EA 0; Start-Sleep 1; Start-Process {q(exe)} -WorkingDirectory {q(exe.parent)} "
-                       f"-WindowStyle Hidden -ArgumentList {','.join(map(q, [*ARG_OPENRGB, '--loglevel', '5']))}")
-                rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", "powershell.exe", f'-NoProfile -Command "{cmd}"', None, 0)
-                self.admin = rc > 32
-                if not self.admin:
+                if not perm.chiedi():
                     self.avviso = "Permesso non dato: la RAM resta fuori, le altre luci funzionano."
+                self.ram_auto = perm.pronto()
+                avvio = time.time()
+            self.admin = self.ram_auto and perm.avvia() and self._partito()
             if not self.admin:
                 # OpenRGB chiede sempre di girare come amministratore: qui lo apro da utente normale,
                 # che basta per i dispositivi USB (il permesso serve solo per la RAM e per alcune schede madri)
@@ -256,7 +256,7 @@ class Motore:
             self._aspetta_rilevamento(avvio)
         # se OpenRGB era già aperto può stare ancora cercando: guardo finché l'elenco non si ferma
         fine, uguali, visti = time.monotonic() + 40, 0, -1
-        while self.vivo and not self.rifai and time.monotonic() < fine and uguali < 2:
+        while self.vivo and not self.rifai and time.monotonic() < fine and (uguali < 2 or "Detection completed" not in ram.registro()):
             c = c or self._collega()
             if c is not None:
                 n = len(c.devices)
@@ -270,10 +270,44 @@ class Motore:
             time.sleep(1.5)
         if self.rifai:
             return
+        self.admin = self.admin or any(l.ram for l in self.orgb.values())      # la RAM si vede solo da amministratore
+        threading.Thread(target=self._ritardatari, args=(visti,), daemon=True).start()
         if self.admin and not any(l.ram for l in self.orgb.values()):
             self.avviso = ram.perche(ram.moduli(), ram.manca_pawnio(), ram.registro())
         if visti < 0:
             self.avviso = "OpenRGB, che comanda le luci del PC, non risponde. Premi Cerca di nuovo; se non basta, riavvia il PC."
+
+    @staticmethod
+    def _partito():
+        """L'attività di Windows ha davvero aperto OpenRGB? (Se no, meglio subito quello normale che aspettare.)"""
+        for _ in range(12):
+            if programmi.aperti().get("Un altro OpenRGB"):
+                return True
+            time.sleep(0.5)
+        return False
+
+    def _ritardatari(self, visti):
+        """Per tre minuti guarda se compare qualcos'altro: un mouse che si sveglia, una scheda lenta a rispondere."""
+        for _ in range(18):
+            time.sleep(10)
+            if not self.vivo or self.cercando or not self.client:
+                return
+            c = self._collega()
+            if c is None:
+                return
+            if len(c.devices) != visti:
+                visti = len(c.devices)
+                self._usa(c)
+            else:
+                c.disconnect()
+
+    def togli_ram(self):
+        """Toglie l'avvio automatico della RAM (chiede il permesso a Windows)."""
+        self._stacca()
+        perm.togli()
+        self.ram_auto = perm.pronto()
+        self.admin = False
+        self.cerca()
 
     def _aspetta_rilevamento(self, avvio):
         """Collegarsi mentre OpenRGB cerca i dispositivi blocca tutti e due per 10 secondi: aspetto
@@ -345,7 +379,8 @@ class Motore:
             manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
             nuove[nome] = Luce(nome, nome, "PC", posizioni(dev), manda,
                                LENTISSIMO if dev.type == DeviceType.GPU and nome.upper().startswith("MSI") else
-                               15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev), dev.type == DeviceType.DRAM)
+                               15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev), dev.type == DeviceType.DRAM,
+                               {DeviceType.GPU: "gpu", DeviceType.DRAM: "ram", DeviceType.MOTHERBOARD: "madre"}.get(dev.type, ""))
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
         if vecchio:
@@ -395,7 +430,7 @@ class Motore:
             if c:
                 self._usa(c)                             # rilegge l'elenco e rimette ogni luce in modalità diretta
             else:
-                self.cerca(self.admin)
+                self.cerca()
         with self.lock:
             m = time.monotonic()
             for l in self.luci():
@@ -505,7 +540,7 @@ class Motore:
             if self.cercando:
                 self.rifai = True
             else:
-                self.cerca(self.admin)
+                self.cerca()
         else:
             self.avviso = "Il collegamento con le luci del PC continua a cadere. Premi Cerca di nuovo."
 
@@ -533,6 +568,8 @@ class Motore:
             l.govee.stop()
         self._stacca()
         self._ferma_openrgb()
+        if self.ram_auto:
+            perm.ferma()
 
     def stato(self):
         with self.lock:
@@ -540,7 +577,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "disturbi": self.disturbi, "admin": self.admin, "ram": any(l.ram for l in self.orgb.values()),
-                    "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese,
+                    "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
+                    "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo,
                               "attiva": True, "inverti": False, "luminosita": 1.0,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k != "prese"}} for l in self.luci()]}

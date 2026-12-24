@@ -3,6 +3,7 @@ import ctypes
 import json
 import sys
 import time
+import webbrowser
 
 import numpy as np
 import webview
@@ -10,8 +11,9 @@ import webview
 import aggiorna
 import cs2
 import finestra
+import permesso
 import ram
-from motore import APP, FILE, PACCO, QUI, Motore, pulisci
+from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
 
 
 class Api:
@@ -20,6 +22,7 @@ class Api:
     def __init__(self, motore):
         self._m, self._win = motore, None
         self._agg, self._riapri = aggiorna.Aggiorna(APP, FILE.parent, lambda: motore.imp["aggiorna"]), False
+        self._guida = []
 
     def stato(self):
         return self._m.stato()
@@ -28,7 +31,29 @@ class Api:
         return {"questa": self._agg.versione, "pronta": self._agg.pronta}
 
     def rapporto(self):
-        return ram.copia(ram.rapporto(self._m.stato(), self._agg.versione))
+        return ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida))
+
+    def pezzi(self):
+        return ram.pezzi()
+
+    def manca_pawnio(self):
+        return ram.manca_pawnio()
+
+    def apri_pawnio(self):
+        webbrowser.open("https://pawnio.eu")
+
+    def togli_ram(self):
+        self._m.togli_ram()
+        return self._m.stato()
+
+    def guida_da_fare(self):
+        return not self._m.imp["guida"]
+
+    def guida_fatta(self, risposte):
+        """risposte: righe tipo "MSI RTX 5070: non lampeggia", finiscono nel rapporto."""
+        self._guida = [str(x)[:120] for x in risposte][:40]
+        self._m.imp["guida"] = True
+        self._m.salva()
 
     def novita(self, tutte=False):
         """Le novità non ancora viste (o tutte), dalla più recente. novita.json: una voce per aggiornamento, in cima l'ultima."""
@@ -68,10 +93,10 @@ class Api:
     def regola(self, id, dati):
         self._m.regola(id, dati)
 
-    def lampeggia(self, id):
+    def lampeggia(self, id, si=True):
         for l in self._m.luci():
             if l.id == id:
-                l.lampo = time.monotonic() + (6 if l.lenta else 2.4)
+                l.lampo = time.monotonic() + (6 if l.lenta else 2.4) if si else 0.0
                 l.quando = 0.0
 
     def presa(self, id, i, n):
@@ -152,6 +177,10 @@ def main():
     if "--prova" in sys.argv:                            # la versione nuova parte su questo PC? (lo chiede aggiorna.py)
         finestra.prepara()
         sys.exit(0 if (QUI / "ui" / "index.html").is_file() else 1)
+    if "--ram-installa" in sys.argv:                     # da amministratore, chiamato da permesso.py
+        sys.exit(0 if permesso.installa(sys.argv[-1], _exe().parent) else 1)
+    if "--ram-togli" in sys.argv:
+        sys.exit(0 if permesso.disinstalla() else 1)
     if "--installa" in sys.argv:
         return aggiorna.installa(*sys.argv[2:5])
     k, u = ctypes.windll.kernel32, ctypes.windll.user32

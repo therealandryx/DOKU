@@ -20,8 +20,10 @@ SE MANCA QUALCHE LUCE (scheda "Le tue luci")
 - Strisce e ventole collegate alla scheda madre: scrivi quanti LED hanno, poi "Applica".
   Se non lo sai prova 60.
 - Se una luce non esce lo stesso: "Copia il rapporto" e incollalo in un messaggio per Andrea.
+- Il "Controllo guidato" prova tutte le luci una per una e dice cosa manca.
 - RAM: installa PawnIO (gratuito) da https://pawnio.eu, poi premi "Attiva anche la RAM"
-  e scegli "Sì" quando Windows chiede il permesso.
+  e scegli "Sì" quando Windows chiede il permesso. Lo chiede una volta sola: DOKU mette una copia di
+  OpenRGB in Programmi\DOKU e un'attività di Windows (DOKU-OpenRGB) che la avvia quando apri DOKU.
 - Govee: nell'app Govee Home apri la luce, vai nelle sue impostazioni e accendi "Controllo LAN".
 - Philips Hue, Tuya/Smart Life, WLED e strisce Bluetooth: per ora non sono supportate.
   Dì ad Andrea marca, modello e app che usi.
@@ -39,7 +41,7 @@ DOKU si aggiorna da solo: scarica la versione nuova da GitHub (github.com/therea
 quando lo chiudi. Per farlo subito premi "Aggiornamento disponibile", in alto a destra. Alla riapertura vedi le novità. Si spengono in "Le tue luci".
 
 PER TOGLIERLO
-In CS2 premi "Scollega CS2", chiudi DOKU e cancella la sua cartella.
+In "Le tue luci" premi "Togli la RAM automatica", in CS2 premi "Scollega CS2", chiudi DOKU e cancella la sua cartella.
 Le impostazioni stanno in %LOCALAPPDATA%\DOKU: puoi cancellare anche quella.
 
 LICENZE

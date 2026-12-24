@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Controllo guidato e RAM automatica",
+    "voci": [
+      "Il controllo guidato ti fa provare ogni luce, una per una. Per rifarlo: Le tue luci, Controllo guidato.",
+      "La RAM si accende insieme a DOKU: Windows chiede il permesso una volta sola.",
+      "Schede video: a volte DOKU smetteva di cercare prima di trovarle. Ora aspetta la fine della ricerca."
+    ]
+  },
+  {
     "titolo": "Aggiornamenti e novità",
     "voci": [
       "DOKU si aggiorna da solo. Quando c'è una versione nuova, in alto a destra compare \"Aggiornamento disponibile\".",
