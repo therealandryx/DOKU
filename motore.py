@@ -18,6 +18,7 @@ from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 import cs2
 import govee
 import msi
+import musica
 import permesso as perm
 import programmi
 import ram
@@ -37,7 +38,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "musica": musica.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
@@ -55,22 +56,27 @@ def pulisci(s):
 
 
 def posizioni(dev):
-    """Posizione orizzontale 0..1 di ogni LED di un dispositivo OpenRGB."""
-    pos = []
+    """Dove sta ogni LED di un dispositivo OpenRGB: (x 0..1, y 0..1, quanto è alto rispetto alla larghezza).
+    Le righe si conoscono solo per tastiere e simili; il resto è una fila sola, a metà altezza."""
+    pos, ypos, alto = [], [], 0.0
     singoli = [z for z in dev.zones if z.type == ZoneType.SINGLE and len(z.leds)]
     for z in dev.zones:
         n = len(z.leds)
         if not n:
             continue
-        p = [i / max(n - 1, 1) for i in range(n)] if n > 1 else [0.5]
+        p, y = [i / max(n - 1, 1) for i in range(n)] if n > 1 else [0.5], [0.5] * n
         if z.type == ZoneType.SINGLE and len(singoli) > 1:
             p = [singoli.index(z) / (len(singoli) - 1)] * n
         elif z.type == ZoneType.MATRIX and z.matrix_map:
             largo = max(len(r) for r in z.matrix_map)
             col = {led: x / max(largo - 1, 1) for r in z.matrix_map for x, led in enumerate(r) if led is not None}
             p = [col.get(i, p[i]) for i in range(n)]
+            righe = {led: j / max(len(z.matrix_map) - 1, 1) for j, r in enumerate(z.matrix_map) for led in r if led is not None}
+            if len(z.matrix_map) > 1:
+                y, alto = [righe.get(i, 0.5) for i in range(n)], max(alto, (len(z.matrix_map) - 1) / max(largo - 1, 1))
         pos.extend(p)
-    return np.asarray(pos, float)
+        ypos.extend(y)
+    return np.asarray(pos, float), np.asarray(ypos, float), alto
 
 
 def _exe():
@@ -107,7 +113,26 @@ class Luce:
         self.pezzo = pezzo                               # "gpu", "ram", "madre" o niente: serve al controllo guidato
         self.modi = 1                                    # in quanti modi si può comandare (solo le MSI: più di uno)
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
+        self.y, self.alto, self._verso = None, 0.0, (None, None)      # solo se i LED stanno su più righe
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
+
+
+    def verso(self, angolo):
+        """La posizione 0..1 di ogni LED lungo la direzione scelta. 0° = verso destra, 90° = verso il basso, 180° = verso sinistra.
+        Su una fila sola conta quanto la fila è allineata con la direzione: a 90° tutti i LED hanno lo stesso colore."""
+        if self._verso[0] != angolo:
+            c, s = np.cos(np.radians(angolo)), np.sin(np.radians(angolo))
+            if self.y is None:
+                u = 0.5 + (self.pos - 0.5) * c
+            else:
+                u = 0.5 + ((self.pos - 0.5) * c + (self.y - 0.5) * self.alto * s) / (abs(c) + self.alto * abs(s))
+            self._verso = (angolo, np.clip(u, 0, 1))
+        return self._verso[1]
+
+
+def angolo(d):
+    """L'angolo scelto per una luce. (Prima della versione 8 c'era solo "Inverti verso".)"""
+    return d.get("angolo", 180 if d.get("inverti") else 0)
 
 
 class Motore:
@@ -120,6 +145,8 @@ class Motore:
             pass
         self.imp["scena"] = pulisci(self.imp["scena"])
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
+        self.imp["musica"] = musica.pulisci(self.imp["musica"])
+        self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         nuovo = not self.imp["cs2"]["token"]
         if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
             self.imp["cs2"]["token"] = secrets.token_hex(12)
@@ -170,7 +197,7 @@ class Motore:
             self.prima = (vecchia, self.inizio, ora)
             if not stesso:
                 self.inizio = ora
-            self.imp["scena"], self.imp["acceso"] = nuova, True
+            self.imp["scena"], self.imp["acceso"], self.imp["musica"]["attiva"] = nuova, True, False
         self.salva()
 
     def regola(self, id, dati):
@@ -178,9 +205,11 @@ class Motore:
             d = self.imp["dispositivi"].setdefault(id, {})
             if "luminosita" in dati:
                 d["luminosita"] = min(1.0, max(0.05, float(dati["luminosita"])))
-            for k in ("attiva", "inverti"):
-                if k in dati:
-                    d[k] = bool(dati[k])
+            if "attiva" in dati:
+                d["attiva"] = bool(dati["attiva"])
+            if "angolo" in dati:
+                d["angolo"] = int(dati["angolo"]) % 360
+                d.pop("inverti", None)
         self.salva()
 
     # ---------- luci ----------
@@ -385,10 +414,13 @@ class Motore:
                 except Exception:
                     pass
                 manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
-            nuove[nome] = Luce(nome, nome, "PC", posizioni(dev), manda,
+            x, y, alto = posizioni(dev)
+            nuove[nome] = Luce(nome, nome, "PC", x, manda,
                                LENTISSIMO if dev.type == DeviceType.GPU and nome.upper().startswith("MSI") else
                                15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev), dev.type == DeviceType.DRAM,
                                {DeviceType.GPU: "gpu", DeviceType.DRAM: "ram", DeviceType.MOTHERBOARD: "madre"}.get(dev.type, ""))
+            if alto:
+                nuove[nome].y, nuove[nome].alto = y, alto
             nuove[nome].modi = msi.MODI if gpu else 1
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
@@ -466,8 +498,10 @@ class Motore:
         return col
 
     def tutto(self, pos, ora):
-        """La scena, oppure CS2 quando comanda lui, con una dissolvenza tra i due."""
-        col = self.colori(pos, ora) if self.peso < 1 else 0.0
+        """La scena, la musica oppure CS2 (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
+        col = self.colori(pos, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
+        if self.peso_m > 0 and self.peso < 1:
+            col = col * (1 - self.peso_m) + self.musica.colori(pos) * self.peso_m
         if self.peso > 0:
             col = col * (1 - self.peso) + self.cs2.colori(pos, self.imp["cs2"]["morbido"]) * self.peso
         return col
@@ -504,6 +538,9 @@ class Motore:
         meta = 1.0 if self.imp["acceso"] else 0.0
         self.livello += np.clip(meta - self.livello, -0.1, 0.1)
         self.peso = min(1.0, max(0.0, self.peso + (0.12 if self.cs2.comanda(self.imp["cs2"]["attivo"]) else -0.06)))
+        suona = self.imp["acceso"] and self.imp["musica"]["attiva"]
+        self.musica.aggiorna(suona)
+        self.peso_m = min(1.0, max(0.0, self.peso_m + (0.08 if suona else -0.08)))
         with self.lock:
             for l in self.luci():
                 if not len(l.pos) or m - l.quando < 1 / l.fps - 0.005:
@@ -523,7 +560,7 @@ class Motore:
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
                     rgb = np.full((len(l.pos), 3), int(255 * b))
                 else:
-                    pos = 1 - l.pos if d.get("inverti") else l.pos
+                    pos = l.verso(angolo(d))
                     k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
                     col = self.tutto(pos, ora)
                     if m - l.nata < 1.6 and (self.imp["entrata"] or l.insieme):
@@ -586,7 +623,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
+                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
-                              "attiva": True, "inverti": False, "luminosita": 1.0,
-                              **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k != "prese"}} for l in self.luci()]}
+                              "attiva": True, "luminosita": 1.0, "righe": l.y is not None,
+                              **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}

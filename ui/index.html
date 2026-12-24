@@ -60,11 +60,22 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;b
 
 /* ---- pagine ---- */
 .schede{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 20px 0}
-nav{display:flex;gap:4px}
+nav{display:flex;gap:4px;padding:4px;border-radius:16px}
+/* Liquid Glass: solo su quello che sta sopra ai colori (schede, popup, tasti in alto). La rifrazione ai bordi la aggiunge vetro() */
+.vetro{background:#1622226b;backdrop-filter:blur(8px) saturate(1.6);box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff4d,inset 0 -1px 0 #ffffff1a,0 6px 20px #0006}
+.schede{position:relative;z-index:2;pointer-events:none}
+.schede>*{pointer-events:auto}
+.schede .sec.vetro{height:48px;border-radius:16px}
+.schede .sec.vetro:hover{background:#2b3a3aa6}
+.primo.vetro,#aggOra.vetro{background:#ffffff24;color:#fff;text-shadow:0 1px 3px #000a}
+.primo.vetro:hover,#aggOra.vetro:hover{background:#ffffff3d}
+dialog.vetro{background:#0e1717b0;backdrop-filter:blur(20px) saturate(1.7);border:0;box-shadow:inset 0 0 0 1px #ffffff24,inset 0 1px 0 #ffffff59,0 24px 70px #000a}
+dialog.vetro p,dialog.vetro small{color:#c3d1ce}
+@media(prefers-reduced-transparency:reduce){.vetro,dialog.vetro{background:var(--piano);backdrop-filter:none!important}.primo.vetro,#aggOra.vetro{background:var(--testo);color:#0c1212;text-shadow:none}}
 #aggV{color:var(--tenue);font-size:14px;align-self:center}
 .azioni{display:flex;gap:8px;margin-left:auto}
 dialog{margin:auto;width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;border:1px solid var(--bordo);border-radius:14px;background:var(--piano);color:var(--testo)}
-dialog::backdrop{background:#060a0acc}
+dialog::backdrop{background:#060a0a8c}
 dialog h2{font-size:22px;margin-bottom:6px}
 dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
 #noElenco h3,#paElenco h3{font-size:17px;margin:18px 0 8px}
@@ -78,10 +89,10 @@ dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
 #prElenco input,.spunte input{width:20px;height:20px;accent-color:var(--rosso);flex:none}
 #prElenco small,.spunte small{display:block;color:var(--tenue);font-size:14px}
 .scelta{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
-nav button{height:40px;padding:0 16px;border-radius:10px;color:var(--tenue);font-size:17px}
+nav button{height:40px;padding:0 16px;border-radius:12px;color:#c3d1ce;font-size:17px;white-space:nowrap}
 nav button:hover{color:var(--testo)}
-nav button[aria-selected=true]{background:var(--alto);color:var(--testo)}
-main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) transparent}
+nav button[aria-selected=true]{background:#ffffff26;color:var(--testo)}
+main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:linear-gradient(#0000 12px,#000 40px);overflow-y:auto;margin-top:calc(-1*var(--hs,62px));padding:calc(var(--hs,62px) + 16px) 24px 16px;scroll-padding-top:var(--hs,62px);scrollbar-color:var(--bordo) transparent}
 .titolo{display:flex;align-items:baseline;gap:12px;margin:0 0 12px}
 .titolo p{color:var(--tenue);font-size:14px}
 .griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:22px}
@@ -143,11 +154,28 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
 .cs p{color:var(--tenue);max-width:62ch;margin-top:2px}
 .cs .az{display:flex;gap:10px;justify-content:flex-end}
 .cs .op{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 28px}
-.eff{grid-template-columns:repeat(5,1fr);margin:0}
+.eff{grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
 .eff{gap:9px}
 .eff canvas{height:27px}
 .eff strong{font-size:15px;padding:5px 12px 0}
 .eff small{padding-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#muEff small{white-space:normal}
+.mus{display:grid;grid-template-columns:1.25fr 1fr;gap:16px 44px;margin-bottom:22px}
+.banda{display:grid;grid-template-columns:44px 1fr;gap:4px 14px;align-items:center;margin-bottom:12px}
+.banda input[type=color]{appearance:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;grid-row:span 2}
+.banda input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.banda input[type=color]::-webkit-color-swatch{border:0;border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff2e}
+.mus .curs{max-width:none;display:block;margin-bottom:8px}
+.banda .curs{margin:0}
+.liv{height:6px;border-radius:3px;background:#ffffff14;overflow:hidden}
+.liv i{display:block;height:100%;border-radius:3px;transform:scaleX(0);transform-origin:left}
+.mus select{width:100%;height:40px;margin-top:4px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.ang{display:flex;align-items:center;gap:8px;font-size:14px}
+.ang .mano{width:44px;height:44px;border-radius:50%;background:var(--alto);box-shadow:inset 0 0 0 2px var(--bordo);cursor:grab;touch-action:none;flex:none}
+.ang .mano:active{cursor:grabbing}
+.ang .mano svg{display:block;width:100%;height:100%;stroke:var(--testo);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ang input{width:58px;height:36px;padding:0 6px;border-radius:8px;border:1px solid var(--bordo);background:var(--piano);user-select:text}
 
 /* ---- entrata ---- */
 #entrata{position:fixed;inset:0;width:100%;height:100%;z-index:10}
@@ -159,7 +187,7 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
 .schede{transition-delay:.08s}main{transition-delay:.16s}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--testo);color:#0c1212;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s ease-out}
 .toast.su{opacity:1;transform:translate(-50%,0)}
-@media(max-width:900px){.crea{grid-template-columns:1fr;gap:24px}.insegna{width:160px;height:160px}.scena{gap:24px}.adesso h1{font-size:36px}.eff{grid-template-columns:repeat(3,1fr)}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
+@media(max-width:900px){.crea{grid-template-columns:1fr;gap:24px}.insegna{width:160px;height:160px}.scena{gap:24px}.adesso h1{font-size:36px}.eff{grid-template-columns:repeat(3,minmax(0,1fr))}.mus{grid-template-columns:1fr}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -193,6 +221,7 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
 <nav role="tablist">
   <button role="tab" data-p="scene">Scene</button>
   <button role="tab" data-p="colori">Colori</button>
+  <button role="tab" data-p="musica">Musica</button>
   <button role="tab" data-p="cs2">CS2</button>
   <button role="tab" data-p="luci">Le tue luci</button>
 </nav>
@@ -248,6 +277,19 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
         <form class="salva" id="salva"><label>Nome della scena<input id="nuovo" maxlength="40" autocomplete="off" placeholder="Es. Serata film"></label><button class="primo">Salva scena</button></form>
       </div>
     </div>
+  </section>
+
+  <section id="p-musica" hidden>
+    <div class="cs">
+      <div><h2 id="muT"></h2><p id="muP"></p></div>
+      <div class="az"><button class="sec" id="muReset">Rimetti i valori di partenza</button><button class="primo" id="muSi"></button></div>
+    </div>
+    <div class="mus">
+      <div id="muBande"></div>
+      <div id="muAltro"><label class="curs">Cosa ascolto<select id="muUscita"></select></label></div>
+    </div>
+    <div class="titolo"><h2>Effetto</h2><p>Anteprima con una canzone finta.</p></div>
+    <div class="griglia eff" id="muEff"></div>
   </section>
 
   <section id="p-cs2" hidden>
@@ -383,6 +425,7 @@ function accendi(s, {tieni = false} = {}) {
   if (s.effetto !== S.scena.effetto || s.velocita !== S.scena.velocita) S.inizio = Date.now() / 1000;
   S.scena = {nome: s.nome, effetto: s.effetto, colori: s.colori.map(c => c.slice()), velocita: s.velocita, forza: s.forza ?? 1}; S.acceso = true;
   manda("scena", S.scena);
+  S.musica.attiva = false;           // scegliere una scena ferma la musica
   if (S.cs2.comanda) toast("Ora comanda CS2: la scena torna a fine partita");
   if (!tieni) { sel = 0; tinta(); }
   mostra();
@@ -419,7 +462,7 @@ function giro(ms) {
   for (let i = 0; i < N; i++) {
     let c = colore(S.scena, i / (N - 1), ora - S.inizio, i).map(v => v * Math.max(.3, S.scena.forza));
     if (prima) { const v = colore(prima.s, i / (N - 1), ora - prima.inizio, i); c = c.map((q, j) => v[j] * Math.max(.3, prima.s.forza) * (1 - f) + q * f); }
-    if (vivo && S.cs2.comanda) c = vivo.col.slice(i * 3, i * 3 + 3);
+    if (vivo && (S.cs2.comanda || S.musica.attiva && S.acceso)) c = vivo.col.slice(i * 3, i * 3 + 3);
     im.data.set([c[0] * k, c[1] * k, c[2] * k, 255], i * 4);
   }
   gm.putImageData(im, 0, 0);
@@ -487,7 +530,7 @@ function mostra() {
   $("parete").classList.toggle("on", S.acceso);
   $("nome").textContent = S.acceso ? s.nome : "Luci spente";
   $("desc").textContent = S.acceso ? (pr ? pr.desc : `${fx[0]}: ${fx[3].toLowerCase()}`) : `Alla riaccensione riparte ${s.nome}.`;
-  const cs = S.cs2.comanda && S.acceso;
+  const cs = (S.cs2.comanda || S.musica.attiva) && S.acceso;
   if (cs && vivo) { $("nome").textContent = vivo.titolo; $("desc").textContent = vivo.testo; }
   $("acceso").textContent = S.acceso ? "Spegni le luci" : "Accendi le luci"; $("insegna").setAttribute("aria-label", $("acceso").textContent); $("insegna").title = $("acceso").textContent;
   $("stato").textContent = n ? (n === 1 ? "1 luce collegata" : `${n} luci collegate`) + (att < n ? `, ${n - att} esclus${n - att === 1 ? "a" : "e"}` : "") + (S.cercando ? ". Cerco le altre…" : "") : S.cercando ? "Cerco le tue luci…" : "Nessuna luce collegata";
@@ -495,11 +538,11 @@ function mostra() {
   cursore($("lum"), Math.round(S.luminosita * 100)); $("lumV").textContent = $("lum").value + "%";
   $("velBox").hidden = !fx[2] || cs; cursore($("vel"), daVel(s.velocita)); const v = +$("vel").value; $("velV").textContent = v < 38 ? "lenta" : v < 70 ? "normale" : "veloce";
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina));
-  for (const p of ["scene", "colori", "cs2", "luci"]) $("p-" + p).hidden = p !== pagina;
+  for (const p of ["scene", "colori", "musica", "cs2", "luci"]) $("p-" + p).hidden = p !== pagina;
 
   seCambia("mie", S.mie, () => { viste = viste.filter(q => !$("mie").contains(q.cv)); $("mieBox").hidden = !S.mie.length;
     $("mie").replaceChildren(...S.mie.map(m => tessera(() => m, FX[m.effetto][0], 128, 32, () => accendi(m), async () => { S = await api.elimina_mia(m.nome); mostra(); toast(`"${m.nome}" eliminata`); }))); });
-  const segna = (box, elenco) => [...box.children].forEach((t, i) => t.firstChild.setAttribute("aria-pressed", S.acceso && elenco[i].nome === s.nome));
+  const segna = (box, elenco) => [...box.children].forEach((t, i) => t.firstChild.setAttribute("aria-pressed", S.acceso && !S.musica.attiva && elenco[i].nome === s.nome));
   segna($("pronte"), S.mie.some(m => m.nome === s.nome) ? PRONTE.map(() => ({})) : PRONTE); segna($("mie"), S.mie);
   [...$("mov").children].forEach(t => t.firstChild.setAttribute("aria-pressed", t.dataset.k === s.effetto));
 
@@ -512,6 +555,7 @@ function mostra() {
   $("tav").hidden = !u; $("togli").hidden = u < 2;
   $("punto").style.cssText = `left:${HS[0] * 100}%;top:${(1 - HS[1]) * 100}%;background:${css(daHS(HS))}`;
 
+  if (pagina === "musica") mostraMusica();
   if (pagina === "cs2") {
     const c = S.cs2, [t, p] = c.errore ? ["CS2 non è collegato", c.errore]
       : !c.trovato ? ["CS2 non trovato", "Installa Counter-Strike 2 da Steam su questo PC, poi premi Collega CS2. Intanto puoi provare gli effetti qui sotto."]
@@ -537,18 +581,35 @@ function mostra() {
     $("chiusura").checked = S.alla_chiusura === "spegni";
   }
 }
+/* La freccia indica dove vanno le animazioni: si trascina, si gira con le frecce della tastiera o si scrivono i gradi */
+function manopola(cambia, l) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  svg.setAttribute("viewBox", "0 0 44 44"); p.setAttribute("d", "M11 22h22M26 15l7 7-7 7"); svg.append(p);
+  let g = l.angolo;
+  const giusto = x => ((Math.round(x) % 360) + 360) % 360, vai = x => { if (giusto(x) !== g) cambia(giusto(x)); };
+  const n = el("input", {type: "number", min: 0, max: 359, ariaLabel: `Gradi: ${l.nome}`, onchange: e => { const x = +e.target.value; Number.isFinite(x) && e.target.value !== "" ? vai(x) : mette(g); mette(g); }});
+  const m = el("div", {className: "mano", tabIndex: 0, title: l.righe ? "Trascina per girare la direzione delle animazioni" : "Trascina per girare la direzione. Su una fila sola di LED, vicino a 90° i colori si distendono"}, svg);
+  m.setAttribute("role", "slider"); m.setAttribute("aria-label", `Direzione delle animazioni: ${l.nome}`); m.setAttribute("aria-valuemin", 0); m.setAttribute("aria-valuemax", 359);
+  const punta = e => { const r = m.getBoundingClientRect(); let a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
+    const v = Math.round(a / 45) * 45; vai(Math.abs(a - v) < 4 && !e.shiftKey ? v : a); };      // vicino ai 45° si aggancia; con Maiusc no
+  m.onpointerdown = e => { m.setPointerCapture(e.pointerId); m.focus(); punta(e); }; m.onpointermove = e => { if (m.hasPointerCapture(e.pointerId)) punta(e); };
+  m.onkeydown = e => { const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (d) { e.preventDefault(); vai(g + d * (e.shiftKey ? 15 : 1)); } };
+  const mette = x => { g = x; svg.style.transform = `rotate(${x}deg)`; if (document.activeElement !== n || +n.value !== x) n.value = x; m.setAttribute("aria-valuenow", x); };
+  const box = el("div", {className: "ang"}, m, n, "°"); box.style.visibility = l.led > 1 ? "" : "hidden";
+  return [box, mette];
+}
 function rigaLuce(l) {
   const id = l.id, trova = () => S.luci.find(x => x.id === id), imposta = d => { Object.assign(trova(), d); manda("regola", id, d); mostra(); };
   const lum = el("input", {type: "range", min: 5, max: 100, oninput: e => imposta({luminosita: e.target.value / 100})}), b = el("b");
   const sw = (t, k) => { const i = el("input", {type: "checkbox", onchange: e => imposta({[k]: e.target.checked})}); return [i, el("label", {className: "sw"}, i, t)]; };
-  const [att, attL] = sw("Attiva", "attiva"), [inv, invL] = sw("Inverti verso", "inverti");
+  const [att, attL] = sw("Attiva", "attiva"), [gira, girato] = manopola(g => imposta({angolo: g}), l);
   const r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: l.nome}), el("small", {textContent: `${l.tipo === "PC" ? "Collegata al PC" : "Wi-Fi"}, ${l.led} ${l.led === 1 ? "punto luce" : "punti luce"}`})),
-    el("label", {className: "curs"}, el("span", {}, "Luminosità ", b), lum), el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(id); toast(`Guarda quale luce lampeggia: è ${l.nome}`); }}), invL, attL);
+    el("label", {className: "curs"}, el("span", {}, "Luminosità ", b), lum), el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(id); toast(`Guarda quale luce lampeggia: è ${l.nome}`); }}), gira, attL);
   if (l.prese.length) r.append(el("div", {className: "prese"}, el("p", {textContent: "Prese per strisce e ventole. Scrivi quanti LED hai collegato a ognuna; se non lo sai prova 60, e lascia 0 dove non c'è niente."}),
     ...l.prese.map(p => { const i = el("input", {type: "number", min: 0, max: p.max, value: p.led});
       const f = el("form", {}, el("label", {}, p.nome, i), el("button", {className: "sec", textContent: "Applica"}));
       f.onsubmit = async e => { e.preventDefault(); const b = f.lastChild; b.disabled = true; S = await api.presa(id, p.i, +i.value || 0); b.disabled = false; mostra(); toast(`${p.nome}: ${i.value || 0} LED`); }; return f; })));
-  r.agg = x => { cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; inv.checked = x.inverti; r.classList.toggle("spenta", !x.attiva); };
+  r.agg = x => { cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; girato(x.angolo); r.classList.toggle("spenta", !x.attiva); };
   return r;
 }
 
@@ -560,11 +621,19 @@ async function gioco() {
       const v = await api.cs2_vivo().catch(() => null);
       if (v) { const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || !v.comanda; vivo = v; S.cs2.comanda = v.comanda; if (!v.comanda) S.cs2.finta = false; if (cambia) mostra(); }
       await new Promise(r => setTimeout(r, 33));
-    } else { vivo = null; await new Promise(r => setTimeout(r, 120)); }
+    } else if (S.musica.attiva && S.acceso && !document.hidden) {
+      const v = await api.musica_vivo().catch(() => null);
+      if (v && S.musica.attiva) {
+        const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || v.comanda || v.uscite.length !== S.musica.uscite.length;
+        vivo = v; S.cs2.comanda = v.comanda; S.musica.uscite = v.uscite; if (cambia) mostra();
+        if (pagina === "musica") v.livelli.forEach((q, i) => $("muBande").children[i].livello(q));
+      }
+      await new Promise(r => setTimeout(r, 33));
+    } else { if (vivo) [...$("muBande").children].forEach(b => b.livello(0)); vivo = null; await new Promise(r => setTimeout(r, 120)); }
   }
 }
-function effettiCs(elenco) {
-  $("csEff").append(...elenco.map(x => {
+function effettiCs(elenco) { $("csEff").append(...elenco.map(x => effetto(x, () => { api.cs2_prova(x.id); S.acceso = S.cs2.comanda = true; mostra(); }))); }
+function effetto(x, scelto) {
     const cv = el("canvas", {width: 128, height: 24}), d = Uint8Array.from(atob(x.dati), c => c.charCodeAt(0)), giri = d.length / (x.led * 3);
     cv.disegna = t => {           // gli stessi fotogrammi delle luci, con mezzo secondo di pausa tra un giro e l'altro
       const f = Math.min(giri - 1, Math.floor(t * x.fps) % (giri + 7)) * x.led * 3, g = cv.getContext("2d"), l = cv.width / x.led;
@@ -573,8 +642,81 @@ function effettiCs(elenco) {
       const v = g.createLinearGradient(0, 0, 0, 19); v.addColorStop(0, "#131c1ce6"); v.addColorStop(1, "#131c1c00"); g.fillStyle = v; g.fillRect(0, 0, 128, 19);
     };
     viste.push({cv});
-    return el("div", {className: "tess"}, el("button", {type: "button", onclick: () => { api.cs2_prova(x.id); S.acceso = S.cs2.comanda = true; mostra(); }}, cv, el("strong", {textContent: x.nome}), el("small", {textContent: x.testo, title: x.testo})));
+    return el("div", {className: "tess"}, el("button", {type: "button", onclick: scelto}, cv, el("strong", {textContent: x.nome}), el("small", {textContent: x.testo, title: x.testo})));
+}
+
+/* ---- Musica ---- */
+const esa = c => "#" + c.map(v => v.toString(16).padStart(2, "0")).join(""), daEsa = t => [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
+let muT;
+function musica(d) {                          // cambia qualcosa: subito nella finestra, poi al motore
+  Object.assign(S.musica, d); if (d.attiva) S.acceso = true;
+  if ("bassi" in d || "medi" in d || "alti" in d || "sensibilita" in d || "morbidezza" in d || "fondo" in d || "colori" in d) manda("musica_imposta", d); else api.musica_imposta(d);
+  if (d.colori || "fondo" in d) { clearTimeout(muT); muT = setTimeout(effettiMusica, 350); }
+  mostra();
+}
+async function effettiMusica() {
+  viste = viste.filter(q => !$("muEff").contains(q.cv));
+  const e = await api.musica_effetti();
+  $("muEff").replaceChildren(...e.map(x => { const t = effetto(x, () => musica({effetto: x.id, attiva: true})); t.dataset.k = x.id; return t; }));
+  mostra();
+}
+function cursoreMu(nome, k, max, parola) {
+  const i = el("input", {type: "range", min: k === "sensibilita" ? 30 : 0, max, oninput: e => musica({[k]: e.target.value / 100})}), b = el("b");
+  const l = el("label", {className: "curs"}, el("span", {}, nome + " ", b), i);
+  l.agg = () => { cursore(i, Math.round(S.musica[k] * 100)); b.textContent = parola(S.musica[k]); };
+  return l;
+}
+const percento = v => v ? Math.round(v * 100) + "%" : "esclusi";
+function costruisciMusica() {
+  $("muBande").replaceChildren(...[["Bassi", "bassi"], ["Medi", "medi"], ["Alti", "alti"]].map(([n, k], i) => {
+    const col = el("input", {type: "color", ariaLabel: `Colore: ${n}`, title: `Colore: ${n}`, oninput: e => musica({colori: S.musica.colori.map((c, j) => j === i ? daEsa(e.target.value) : c)})});
+    const c = cursoreMu(n, k, 200, percento), barra = el("i"), d = el("div", {className: "banda"}, col, c, el("div", {className: "liv"}, barra));
+    d.agg = () => { c.agg(); col.value = esa(S.musica.colori[i]); barra.style.background = css(S.musica.colori[i]); };
+    d.livello = q => barra.style.transform = `scaleX(${q})`;
+    return d;
   }));
+  $("muAltro").prepend(cursoreMu("Sensibilità", "sensibilita", 200, v => v < .8 ? "bassa" : v > 1.3 ? "alta" : "normale"),
+    cursoreMu("Morbidezza", "morbidezza", 100, v => v < .2 ? "colpi secchi" : v > .6 ? "molto morbida" : "normale"), cursoreMu("Luce di fondo", "fondo", 60, v => v ? Math.round(v * 100) + "%" : "spenta"));
+}
+function mostraMusica() {
+  const m = S.musica, su = m.attiva && S.acceso;
+  $("muT").textContent = su ? "Le luci seguono la musica" : "Le luci a tempo di musica";
+  $("muP").textContent = su ? (S.cs2.comanda ? "Ora comanda CS2: la musica torna a fine partita." : vivo ? vivo.testo : "Apro l'audio del PC…") : "DOKU ascolta quello che suona sul PC: Spotify, YouTube, giochi. Non registra niente. Per fermarla puoi anche scegliere una scena.";
+  $("muSi").textContent = su ? "Ferma la musica" : "Accendi la musica";
+  [...$("muBande").children, ...$("muAltro").children].forEach(x => x.agg && x.agg());
+  seCambia("uscite", [m.uscite, m.uscita], () => { $("muUscita").replaceChildren(el("option", {value: "", textContent: "Automatico: l'uscita di Windows"}), ...[...new Set([...m.uscite, m.uscita].filter(Boolean))].map(u => el("option", {value: u, textContent: u}))); $("muUscita").value = m.uscita; });
+  [...$("muEff").children].forEach(t => t.firstChild.setAttribute("aria-pressed", t.dataset.k === m.effetto));
+}
+$("muSi").onclick = () => musica({attiva: !(S.musica.attiva && S.acceso)});
+$("muUscita").onchange = e => musica({uscita: e.target.value});
+$("muReset").onclick = () => { musica({effetto: "barre", bassi: 1, medi: 1, alti: 1, sensibilita: 1, morbidezza: .35, fondo: .12, colori: [[255, 10, 30], [122, 0, 255], [0, 200, 255]]}); toast("Valori di partenza rimessi"); };
+
+/* ---- Liquid Glass: una mappa di spostamento piega quello che c'è dietro, solo vicino al bordo ---- */
+function vetro(e, raggio, bordo, forza, sfoca) {
+  e.classList.add("vetro");
+  if (matchMedia("(prefers-reduced-transparency:reduce)").matches) return;
+  const NS = "http://www.w3.org/2000/svg", id = "v" + (vetro.n = (vetro.n || 0) + 1), nodo = (t, a) => { const x = document.createElementNS(NS, t); for (const k in a) x.setAttribute(k, a[k]); return x; };
+  const img = nodo("feImage", {x: 0, y: 0, preserveAspectRatio: "none", result: "m"}), f = nodo("filter", {id, x: 0, y: 0, width: "100%", height: "100%", "color-interpolation-filters": "sRGB"});
+  f.append(img, nodo("feDisplacementMap", {in: "SourceGraphic", in2: "m", scale: forza, xChannelSelector: "R", yChannelSelector: "G"}));
+  const s = nodo("svg", {width: 0, height: 0, "aria-hidden": "true", style: "position:absolute"}); s.append(f); document.body.append(s);
+  let era = "";
+  new ResizeObserver(() => {
+    const W = e.offsetWidth, H = e.offsetHeight; if (!W || !H || era === W + "x" + H) return; era = W + "x" + H;
+    const w = Math.ceil(W / 2), h = Math.ceil(H / 2), c = el("canvas", {width: w, height: h}), g = c.getContext("2d"), d = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = (x + .5) * W / w - W / 2, py = (y + .5) * H / h - H / 2, qx = Math.abs(px) - W / 2 + raggio, qy = Math.abs(py) - H / 2 + raggio;
+      const ang = qx > 0 && qy > 0, l = ang ? Math.hypot(qx, qy) : Math.max(qx, qy), q = Math.max(0, 1 + (l - raggio) / bordo) ** 2, nx = ang ? qx / l : qx > qy ? 1 : 0, ny = ang ? qy / l : qx > qy ? 0 : 1;
+      d.data.set([128 - Math.sign(px) * nx * Math.min(1, q) * 127, 128 - Math.sign(py) * ny * Math.min(1, q) * 127, 128, 255], (y * w + x) * 4);
+    }
+    g.putImageData(d, 0, 0); img.setAttribute("href", c.toDataURL()); img.setAttribute("width", W); img.setAttribute("height", H);
+    e.style.backdropFilter = `blur(${sfoca}px) url(#${id}) saturate(1.6)`;
+  }).observe(e);
+}
+function vetri() {
+  vetro(document.querySelector("nav"), 16, 14, 34, 5); vetro($("sincro"), 16, 14, 34, 5); vetro($("libera"), 16, 14, 34, 5);
+  vetro($("acceso"), 10, 12, 40, 2); vetro($("aggOra"), 8, 9, 24, 2);
+  document.querySelectorAll("dialog").forEach(d => vetro(d, 14, 26, 70, 16));
+  const b = document.querySelector(".schede"); new ResizeObserver(() => document.body.style.setProperty("--hs", b.offsetHeight + "px")).observe(b);
 }
 
 /* ---- comandi ---- */
@@ -790,10 +932,10 @@ function entrata() {
 
 async function parti() {
   api = window.pywebview.api;
-  S = await api.stato(); tinta(); costruisci(); mostra(); requestAnimationFrame(giro); gioco();
+  S = await api.stato(); tinta(); costruisci(); costruisciMusica(); vetri(); mostra(); requestAnimationFrame(giro); gioco();
   const daFare = await api.guida_da_fare(); if (daFare) novita.poi = () => guida(daFare);
   if (S.entrata && !calmo.matches) { entrata.poi = () => novita(false); entrata(); } else { document.body.classList.remove("attesa"); novita(false); }
-  effettiCs(await api.cs2_effetti());
+  effettiCs(await api.cs2_effetti()); effettiMusica();
   versione(); setInterval(versione, 15000);
   setInterval(async () => { if (document.hidden || inAttesa()) return; const n = await api.stato(); if (!inAttesa()) { S = n; mostra(); } }, 1000);
 }

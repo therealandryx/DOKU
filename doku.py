@@ -12,6 +12,7 @@ import aggiorna
 import cs2
 import finestra
 import msi
+import musica
 import permesso
 import ram
 from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
@@ -172,6 +173,26 @@ class Api:
         return {"titolo": titolo, "testo": testo, "col": np.clip(col, 0, 255).astype(int).ravel().tolist(),
                 "comanda": m.cs2.comanda(m.imp["cs2"]["attivo"])}
 
+    # ---------- Musica ----------
+    def musica_effetti(self):
+        return musica.anteprime(self._m.imp["musica"])
+
+    def musica_imposta(self, dati):
+        """Cambia solo quello che arriva: {"bassi": 1.4} o {"attiva": True}."""
+        m = self._m
+        with m.lock:
+            m.imp["musica"].update(musica.pulisci({**m.imp["musica"], **dati}))      # sempre lo stesso dizionario: lo legge chi ascolta
+            if dati.get("attiva"):
+                m.imp["acceso"] = True
+        m.salva()
+
+    def musica_vivo(self):
+        """Colori e livelli di adesso, per la striscia in alto e gli indicatori."""
+        m = self._m
+        titolo, testo = m.musica.titoli()
+        return {"titolo": titolo, "testo": testo, "col": np.clip(m.tutto(np.linspace(0, 1, 64), time.time()), 0, 255).astype(int).ravel().tolist(),
+                "livelli": [round(float(x), 3) for x in m.musica.an.liv], "uscite": m.musica.uscite, "comanda": m.cs2.comanda(m.imp["cs2"]["attivo"])}
+
     def cs2_collega(self, si):
         self._m.cs2.collega() if si else self._m.cs2.scollega()
         return self._m.stato()
@@ -197,6 +218,7 @@ class Api:
 def main():
     if "--prova" in sys.argv:                            # la versione nuova parte su questo PC? (lo chiede aggiorna.py)
         finestra.prepara()
+        import soundcard  # noqa: F401  (la modalità Musica: se manca un pezzo, meglio saperlo prima di installare)
         sys.exit(0 if (QUI / "ui" / "index.html").is_file() else 1)
     if "--ram-installa" in sys.argv:                     # da amministratore, chiamato da permesso.py
         sys.exit(0 if permesso.installa(sys.argv[-1], _exe().parent) else 1)

@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Modalità Musica, angolo delle luci e Liquid Glass",
+    "voci": [
+      "Nuova scheda Musica: le luci seguono quello che suona sul PC. Regoli bassi, medi e alti uno per uno, con i loro colori, e scegli tra 5 effetti.",
+      "In Le tue luci ogni luce ha una freccia: girala per scegliere la direzione delle animazioni, da 0 a 359 gradi.",
+      "Schede, popup e tasti in alto ora sono in vetro."
+    ]
+  },
+  {
     "titolo": "Popup degli aggiornamenti",
     "voci": [
       "Quando esce una versione nuova si apre un avviso con le novità: Aggiorna ora o Più tardi.",

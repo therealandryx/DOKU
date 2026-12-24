@@ -22,6 +22,7 @@ for nome, tipo, n in (("Scheda madre", "PC", 24), ("Tastiera", "PC", 90), ("Gove
 API = doku.Api(M)
 M.orgb["MSI GeForce RTX 5070 Gaming Trio"] = motore.Luce("MSI GeForce RTX 5070 Gaming Trio", "MSI GeForce RTX 5070 Gaming Trio", "PC", motore.np.array([0.5]), lambda rgb: None, 1, pezzo="gpu")
 M.orgb["MSI GeForce RTX 5070 Gaming Trio"].modi = 3
+M.orgb["Tastiera"].y, M.orgb["Tastiera"].alto = motore.np.tile(motore.np.linspace(0, 1, 6), 15), 0.3
 doku.msi._cercata, doku.msi._scheda = True, doku.msi.Scheda(type("Finta", (), {"scrivi": lambda s, h, r, v: 0, "leggi": lambda s, h, r: (0, 0)})(), 0)
 doku.ram.pezzi = lambda: [{"pezzo": "madre", "nome": "MSI B850 di prova"}, {"pezzo": "gpu", "nome": "MSI RTX 5070"}, {"pezzo": "ram", "nome": "Corsair CMH32GX5M2B6000C30", "senza_luci": False}]
 doku.ram.manca_pawnio = lambda: False

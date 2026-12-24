@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN", "--windowed", "--name", "DOKU",
                     "--icon", str(QUI / "icona.ico"), "--add-data", f"{QUI / 'ui' / 'index.html'};ui", "--add-data", f"{QUI / 'icona.ico'};.",
                     "--add-data", f"{QUI / 'novita.json'};.",
+                    "--collect-data", "soundcard", "--hidden-import", "soundcard",
                     "--exclude-module", "PIL", "--exclude-module", "cv2", "--exclude-module", "tkinter",
                     "--distpath", str(t / "dist"), "--workpath", str(t / "work"), "--specpath", str(t), str(QUI / "doku.py")], check=True, cwd=t)
     d = t / "dist" / "DOKU"
