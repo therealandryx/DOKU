@@ -241,6 +241,7 @@ main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) 
     <div class="fondo">
       <button class="sec" id="cerca">Cerca di nuovo</button>
       <button class="sec" id="permesso" title="Windows chiede il permesso di amministratore">Attiva anche la RAM</button>
+      <button class="sec" id="rapporto" title="Copia modelli dei pezzi e registro della ricerca, da incollare in un messaggio">Copia il rapporto</button>
     </div>
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
     <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
@@ -501,7 +502,7 @@ function mostra() {
       ? el("div", {className: "vuoto"}, el("h2", {textContent: "Cerco le tue luci"}), el("p", {textContent: "La prima volta può volerci mezzo minuto."}))
       : (() => { const d = el("div", {className: "vuoto"}, el("h2", {textContent: "Nessuna luce trovata"})), ul = el("ul"); ul.append(el("li", {textContent: "Luci del PC: chiudi i programmi delle marche (iCUE, Synapse, CAM…) e premi Cerca di nuovo."}), el("li", {textContent: "Govee: nell'app Govee Home apri la luce, poi Impostazioni, e accendi Controllo LAN."}), el("li", {textContent: "RAM e alcune schede madri: premi Attiva anche la RAM e poi Sì quando Windows chiede il permesso."})); d.append(ul); return d; })()])));
     S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r && r.agg) r.agg(l); });
-    $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.admin; $("permesso").disabled = S.cercando;
+    $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram; $("permesso").textContent = S.admin ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
     $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
     $("chiusura").checked = S.alla_chiusura === "spegni";
   }
@@ -552,6 +553,11 @@ $("csScollega").onclick = async () => { S = await api.cs2_collega(false); mostra
 $("csFinta").onclick = () => { const si = !S.cs2.finta; api.cs2_finta(si); S.cs2.finta = si; if (si) S.acceso = S.cs2.comanda = true; mostra(); };
 for (const [id, k] of [["csAttivo", "attivo"], ["csMorbido", "morbido"]]) $(id).onchange = e => { S.cs2[k] = e.target.checked; manda("cs2_imposta", k, e.target.checked); mostra(); };
 $("intro").onchange = e => { S.entrata = e.target.checked; api.entrata(S.entrata); };
+$("rapporto").onclick = async () => {
+  const b = $("rapporto"); b.disabled = true; b.textContent = "Preparo…";
+  try { if (!await api.rapporto()) throw 0; toast("Rapporto copiato: incollalo in un messaggio per Andrea");
+  } catch { toast("Non riesco a copiare il rapporto: riprova"); } finally { b.disabled = false; b.textContent = "Copia il rapporto"; }
+};
 $("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
 $("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").textContent = "Aggiorno…"; api.aggiorna_ora(); };
 async function versione() {

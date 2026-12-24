@@ -8,7 +8,6 @@ import subprocess
 import sys
 import threading
 import time
-import winreg
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +18,7 @@ from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 import cs2
 import govee
 import programmi
+import ram
 from effetti import disegna
 
 QUI = Path(__file__).resolve().parent
@@ -30,6 +30,9 @@ PORTA = 6742
 FPS = 30
 NASCOSTO = 0x08000000        # CREATE_NO_WINDOW
 ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si può chiudere per sbaglio
+# Le schede video MSI con controller ITE9 (RTX 4060 e successive): ogni colore costa 7 scritture da 20 ms e la scheda
+# riparte da ferma. A 30 al secondo non fa in tempo ad accendersi: le mando un colore solo, al massimo uno al secondo, e solo se cambia.
+LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
         "entrata": True, "aggiorna": True, "cs2": {"attivo": True, "morbido": False, "token": ""},
@@ -93,20 +96,12 @@ def prese(dev):
     return [{"i": i, "nome": z.name, "led": len(z.leds), "max": mx} for i, (z, (mn, mx)) in enumerate(zip(dev.zones, dev.limiti)) if mx > mn]
 
 
-def _manca_pawnio():
-    try:
-        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\PawnIO"))
-        return False
-    except OSError:
-        return True
-
-
 class Luce:
     """Una luce (di OpenRGB o Govee), con le regolazioni che ha scelto l'utente."""
 
-    def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=()):
+    def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=(), ram=False):
         self.id, self.nome, self.tipo, self.pos, self.manda, self.fps = id, nome, tipo, pos, manda, fps
-        self.prese = list(prese)
+        self.prese, self.ram, self.lenta = list(prese), ram, fps == LENTISSIMO
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
 
@@ -242,7 +237,11 @@ class Motore:
             if permesso:
                 self._stacca()
                 self._ferma_openrgb()
-                rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), " ".join(ARG_OPENRGB), str(exe.parent), 0)
+                q = lambda x: "'" + str(x).replace("'", "''") + "'"
+                # prima chiude quello di un tentativo precedente, che da utente normale non si può chiudere
+                cmd = (f"Stop-Process -Name OpenRGB -Force -EA 0; Start-Sleep 1; Start-Process {q(exe)} -WorkingDirectory {q(exe.parent)} "
+                       f"-WindowStyle Hidden -ArgumentList {','.join(map(q, [*ARG_OPENRGB, '--loglevel', '5']))}")
+                rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", "powershell.exe", f'-NoProfile -Command "{cmd}"', None, 0)
                 self.admin = rc > 32
                 if not self.admin:
                     self.avviso = "Permesso non dato: la RAM resta fuori, le altre luci funzionano."
@@ -270,8 +269,8 @@ class Motore:
             time.sleep(1.5)
         if self.rifai:
             return
-        if self.admin and _manca_pawnio():
-            self.avviso = "Per la RAM serve anche PawnIO, un driver gratuito: installalo da pawnio.eu, poi riapri DOKU e riprova."
+        if self.admin and not any(l.ram for l in self.orgb.values()):
+            self.avviso = ram.perche(ram.moduli(), ram.manca_pawnio(), ram.registro())
         if visti < 0:
             self.avviso = "OpenRGB, che comanda le luci del PC, non risponde. Premi Cerca di nuovo; se non basta, riavvia il PC."
 
@@ -344,7 +343,8 @@ class Motore:
                 pass
             manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
             nuove[nome] = Luce(nome, nome, "PC", posizioni(dev), manda,
-                               15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev))
+                               LENTISSIMO if dev.type == DeviceType.GPU and nome.upper().startswith("MSI") else
+                               15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev), dev.type == DeviceType.DRAM)
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
         if vecchio:
@@ -464,7 +464,17 @@ class Motore:
                 if not len(l.pos) or m - l.quando < 1 / l.fps - 0.005:
                     continue
                 d = self.imp["dispositivi"].get(l.id, {})
-                if m < l.lampo:                          # "Quale è?": tre bagliori bianchi
+                if l.lenta:
+                    if m < l.lampo:                      # acceso un secondo, spento un secondo
+                        c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
+                    else:
+                        k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
+                        c = self._tinta(self.tutto(np.linspace(0, 1, 9), ora).mean(axis=0, keepdims=True), k)[0]
+                    rgb = np.tile(c.astype(int), (len(l.pos), 1))
+                    v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
+                    if l.ultimo and np.abs(c - v).max() < (14 if c.any() else 1):
+                        continue
+                elif m < l.lampo:                        # "Quale è?": tre bagliori bianchi
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
                     rgb = np.full((len(l.pos), 3), int(255 * b))
                 else:
@@ -507,6 +517,14 @@ class Motore:
             self.imp["acceso"] = era                     # alla prossima apertura riparte com'era
         self.vivo = False
         self.giro.join(1)
+        if self.imp["alla_chiusura"] == "spegni":        # le lentissime potrebbero non aver ancora ricevuto il nero
+            for l in self.luci():
+                if l.lenta:
+                    try:
+                        l.manda([[0, 0, 0]] * len(l.pos))
+                        time.sleep(0.5)
+                    except Exception:
+                        pass
         if self._salva_t:
             self._salva_t.cancel()
         self._scrivi()
@@ -521,7 +539,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "disturbi": self.disturbi, "admin": self.admin,
+                    "disturbi": self.disturbi, "admin": self.admin, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese,
                               "attiva": True, "inverti": False, "luminosita": 1.0,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k != "prese"}} for l in self.luci()]}

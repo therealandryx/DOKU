@@ -9,6 +9,7 @@ import webview
 import aggiorna
 import cs2
 import finestra
+import ram
 from motore import APP, FILE, PACCO, QUI, Motore, pulisci
 
 
@@ -24,6 +25,9 @@ class Api:
 
     def versione(self):
         return {"questa": self._agg.versione, "pronta": self._agg.pronta}
+
+    def rapporto(self):
+        return ram.copia(ram.rapporto(self._m.stato(), self._agg.versione))
 
     def aggiorna_auto(self, si):
         self._m.imp["aggiorna"] = bool(si)
@@ -51,7 +55,8 @@ class Api:
     def lampeggia(self, id):
         for l in self._m.luci():
             if l.id == id:
-                l.lampo = time.monotonic() + 2.4
+                l.lampo = time.monotonic() + (6 if l.lenta else 2.4)
+                l.quando = 0.0
 
     def presa(self, id, i, n):
         self._m.presa(id, int(i), int(n))
