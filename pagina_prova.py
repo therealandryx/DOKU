@@ -24,6 +24,7 @@ M.orgb["MSI GeForce RTX 5070 Gaming Trio"] = motore.Luce("MSI GeForce RTX 5070 G
 M.orgb["MSI GeForce RTX 5070 Gaming Trio"].modi = 3
 M.orgb["Tastiera"].y, M.orgb["Tastiera"].alto = motore.np.tile(motore.np.linspace(0, 1, 6), 15), 0.3
 doku.msi._cercata, doku.msi._scheda = True, doku.msi.Scheda(type("Finta", (), {"scrivi": lambda s, h, r, v: 0, "leggi": lambda s, h, r: (0, 0)})(), 0)
+M.orgb["MSI GeForce RTX 5070 Gaming Trio"].scheda = doku.msi._scheda
 doku.ram.pezzi = lambda: [{"pezzo": "madre", "nome": "MSI B850 di prova"}, {"pezzo": "gpu", "nome": "MSI RTX 5070"}, {"pezzo": "ram", "nome": "Corsair CMH32GX5M2B6000C30", "senza_luci": False}]
 doku.ram.manca_pawnio = lambda: False
 

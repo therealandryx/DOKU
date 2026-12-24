@@ -10,6 +10,11 @@ from ctypes import c_int32 as S32, c_ubyte as U8, c_uint32 as U32, c_void_p as P
 INDIRIZZO = 0x68
 IGNOTO, MODO, R, G, B, FORZA, VELOCITA, CONTROLLO = 0x2E, 0x22, 0x30, 0x31, 0x32, 0x36, 0x38, 0x46
 FERMO, FISSO = 0x1C, 0x13
+COLORI = (0x27, 0x28, 0x29)  # i tre colori degli effetti: un blocco di 3 byte ciascuno, blu verde rosso
+# Gli effetti della scheda, che muove da sola i suoi LED: (numero, quanti colori). Restano fuori quelli che lampeggiano (Flashing, Lightning...):
+# non si può misurare quanti lampi fanno al secondo. Per lo stesso motivo non si offre la velocità massima.
+EFFETTI = {"onda": (0x08, 3), "sfuma": (0x07, 3), "meteora": (0x16, 1), "ronda": (0x05, 1)}
+VELOCI = (4, 2)              # lenta, normale
 MODI = 3                     # quanti modi diversi di dare i comandi: se uno non accende la scheda si prova il successivo
 PAUSA = 0.025                # la scheda perde i comandi troppo vicini
 
@@ -49,9 +54,9 @@ class _Nv:
         return fuori
 
     def _xfer(self, f, h, dev, reg, val):
-        r, d = U8(reg), (U8 * 32)(val)
+        r, d = U8(reg), (U8 * 32)(*(val if isinstance(val, tuple) else (val,)))
         i = _I2C(version=ctypes.sizeof(_I2C) | 3 << 16, dev=dev << 1, reg=ctypes.pointer(r), reg_n=1, data=ctypes.cast(d, ctypes.POINTER(U8)),
-                 size=1, speed=0xFFFF, khz=0, port=1, port_set=1)
+                 size=len(val) if isinstance(val, tuple) else 1, speed=0xFFFF, khz=0, port=1, port_set=1)
         return f(h, ctypes.byref(i), ctypes.byref(U32())), d[0]
 
     def scrivi(self, h, reg, val):
@@ -77,11 +82,17 @@ class Scheda:
             self._voglio = tuple(rgb[0])
             self._sveglia.notify()
 
+    def effetto(self, nome, colori, forza, veloce, contrario):
+        """Un effetto della scheda. Va mandato solo quando cambia qualcosa: ogni volta riparte da capo."""
+        with self._sveglia:
+            self._voglio = (nome, colori, max(1, min(100, int(forza))), VELOCI[bool(veloce)], bool(contrario))
+            self._sveglia.notify()
+
     def cambia(self, modo):
         self.modo, self._pronta = int(modo) % MODI, False
 
     def _w(self, reg, val):
-        rc = self.nv.scrivi(self.h, reg, int(val))
+        rc = self.nv.scrivi(self.h, reg, val if isinstance(val, tuple) else int(val))
         self.scritture += 1
         if rc:
             self.errori, self.codice, self._pronta = self.errori + 1, rc, False
@@ -102,6 +113,23 @@ class Scheda:
             self._w(*c)
         self._ultima = time.monotonic()
 
+    def _effetto(self, nome, colori, forza, veloce, contrario):
+        """La stessa sequenza di OpenRGB."""
+        numero, quanti = EFFETTI[nome]
+        self._w(CONTROLLO, 1 | 2 * contrario)
+        self._w(IGNOTO, 0)
+        self._w(MODO, FERMO)
+        if quanti == 1:
+            for reg, v in zip((R, G, B), colori[0]):
+                self._w(reg, v)
+        else:
+            for reg, c in zip(COLORI, colori):
+                self._w(reg, tuple(int(v) for v in reversed(c)))
+        self._w(FORZA, forza)
+        self._w(VELOCITA, veloce)
+        self._w(MODO, numero)
+        self._pronta = False                             # tornando a un colore va ripreparata
+
     def _giro(self):
         while True:
             with self._sveglia:
@@ -110,7 +138,7 @@ class Scheda:
                 c, self._voglio = self._voglio, None
             try:
                 self.prima = self.prima or self.registri()
-                self._colore(*c)
+                (self._effetto if isinstance(c[0], str) else self._colore)(*c)
             except OSError:
                 self.errori += 1
 

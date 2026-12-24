@@ -114,6 +114,7 @@ class Luce:
         self.modi = 1                                    # in quanti modi si può comandare (solo le MSI: più di uno)
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
         self.y, self.alto, self._verso = None, 0.0, (None, None)      # solo se i LED stanno su più righe
+        self.scheda, self.eff = None, None               # la scheda MSI che sa muovere da sola i suoi LED, e l'effetto che sta facendo
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
 
 
@@ -133,6 +134,21 @@ class Luce:
 def angolo(d):
     """L'angolo scelto per una luce. (Prima della versione 8 c'era solo "Inverti verso".)"""
     return d.get("angolo", 180 if d.get("inverti") else 0)
+
+
+PUNTI = {"effetto": "doku", "colori": [[255, 10, 30], [122, 0, 255], [0, 200, 255]], "veloce": True, "contrario": False}
+
+
+def punti(d, nuovi=None):
+    """Cosa fanno i punti luce della scheda video: "doku" = seguono DOKU, "fisso" = un colore scelto, oppure un effetto della scheda."""
+    p = {**PUNTI, **(d.get("punti") or {}), **(nuovi or {})}
+    try:
+        colori = [[max(0, min(255, int(v))) for v in c[:3]] for c in p["colori"]][:3]
+    except (TypeError, ValueError):
+        colori = []
+    return {"effetto": p["effetto"] if p["effetto"] in ("doku", "fisso", *msi.EFFETTI) else "doku",
+            "colori": colori if len(colori) == 3 and all(len(c) == 3 for c in colori) else PUNTI["colori"],
+            "veloce": bool(p["veloce"]), "contrario": bool(p["contrario"])}
 
 
 class Motore:
@@ -210,6 +226,8 @@ class Motore:
             if "angolo" in dati:
                 d["angolo"] = int(dati["angolo"]) % 360
                 d.pop("inverti", None)
+            if isinstance(dati.get("punti"), dict):
+                d["punti"] = punti(d, dati["punti"])
         self.salva()
 
     # ---------- luci ----------
@@ -421,7 +439,7 @@ class Motore:
                                {DeviceType.GPU: "gpu", DeviceType.DRAM: "ram", DeviceType.MOTHERBOARD: "madre"}.get(dev.type, ""))
             if alto:
                 nuove[nome].y, nuove[nome].alto = y, alto
-            nuove[nome].modi = msi.MODI if gpu else 1
+            nuove[nome].modi, nuove[nome].scheda = msi.MODI if gpu else 1, gpu
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
         if vecchio:
@@ -475,7 +493,7 @@ class Motore:
         with self.lock:
             m = time.monotonic()
             for l in self.luci():
-                l.nata, l.insieme, l.quando, l.ultimo = m, True, 0.0, None
+                l.nata, l.insieme, l.quando, l.ultimo, l.eff = m, True, 0.0, None, None
             for l in self.gv.values():
                 l.govee._rearm = [m]                     # rientra nello streaming, se l'app Govee l'aveva fatta uscire
             self.inizio, self.prima = time.time(), None
@@ -546,12 +564,22 @@ class Motore:
                 if not len(l.pos) or m - l.quando < 1 / l.fps - 0.005:
                     continue
                 d = self.imp["dispositivi"].get(l.id, {})
+                p = punti(d) if l.scheda else PUNTI
+                if p["effetto"] in msi.EFFETTI and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
+                    forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0)))
+                    e = (p["effetto"], self._tinta(np.array(p["colori"], float), 1.0).astype(int).tolist(), forza, p["veloce"], p["contrario"])
+                    if e != l.eff:
+                        l.scheda.effetto(*e)
+                        l.eff, l.ultimo, l.quando = e, None, m
+                    continue
+                l.eff = None
                 if l.lenta:
                     if m < l.lampo:                      # acceso un secondo, spento un secondo
                         c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
                     else:
                         k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
-                        c = self._tinta(self.tutto(np.linspace(0, 1, 9), ora).mean(axis=0, keepdims=True), k)[0]
+                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.tutto(np.linspace(0, 1, 9), ora).mean(axis=0, keepdims=True)
+                        c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
                     if l.ultimo and np.abs(c - v).max() < (14 if c.any() else 1):
@@ -625,5 +653,5 @@ class Motore:
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
                     "musica": {**i["musica"], "uscite": self.musica.uscite}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
-                              "attiva": True, "luminosita": 1.0, "righe": l.y is not None,
-                              **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}
+                              "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,
+                              **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti", "punti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}

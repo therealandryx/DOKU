@@ -141,6 +141,14 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .prese form,.prese label{display:flex;align-items:center;gap:8px;font-size:14px}
 .prese input{width:72px;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--bordo);background:var(--piano);user-select:text}
 .prese .sec{height:36px;padding:0 12px}
+.punti{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-bottom:4px}
+.punti p{flex-basis:100%;font-size:14px;color:var(--tenue)}
+.punti label{display:flex;align-items:center;gap:8px;font-size:14px}
+.punti select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.punti .tre{display:flex;gap:8px}
+.punti input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
+.punti input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.punti input[type=color]::-webkit-color-swatch{border:0;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff2e}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;white-space:nowrap}
 .sw input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--bordo);position:relative;cursor:pointer;margin:0;transition:background-color .15s}
 .sw input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--testo);transition:transform .15s ease-out}
@@ -598,6 +606,25 @@ function manopola(cambia, l) {
   const box = el("div", {className: "ang"}, m, n, "°"); box.style.visibility = l.led > 1 ? "" : "hidden";
   return [box, mette];
 }
+/* Punti luce della scheda video MSI. Non si accendono uno per uno: o un colore per tutti, o un effetto che la scheda muove da sola */
+const PUNTI = {doku: ["Seguono DOKU", 0, "Tutti dello stesso colore: seguono scene, Musica e CS2."], fisso: ["Colore fisso", 1, "Tutti del colore che scegli, qualunque scena metti."],
+  onda: ["Onda", 3, "I tre colori scorrono lungo la scheda."], sfuma: ["Sfumatura", 3, "Tutta la scheda passa da un colore all'altro."],
+  meteora: ["Meteora", 1, "Una scia che attraversa la scheda."], ronda: ["Ronda", 1, "Un gruppo di luci che va avanti e indietro."]};
+function puntiLuce(l, imposta) {
+  let p = l.punti;
+  const cambia = d => { p = {...p, ...d}; imposta({punti: p}); };
+  const scelta = el("select", {onchange: e => cambia({effetto: e.target.value})}, ...Object.entries(PUNTI).map(([k, v]) => el("option", {value: k, textContent: v[0]})));
+  const col = [0, 1, 2].map(i => el("input", {type: "color", ariaLabel: `Colore ${i + 1} della scheda video`, title: `Colore ${i + 1}`, oninput: e => cambia({colori: p.colori.map((c, j) => j === i ? daEsa(e.target.value) : c)})}));
+  const tre = el("div", {className: "tre"}, ...col);
+  const vel = el("select", {onchange: e => cambia({veloce: e.target.value === "1"})}, el("option", {value: "0", textContent: "Lenta"}), el("option", {value: "1", textContent: "Normale"})), velL = el("label", {}, "Velocità", vel);
+  const con = el("input", {type: "checkbox", onchange: e => cambia({contrario: e.target.checked})}), conL = el("label", {className: "sw"}, con, "Al contrario"), testo = el("p");
+  const box = el("div", {className: "punti"}, el("label", {}, "Punti luce", scelta), tre, velL, conL, testo);
+  box.agg = x => { p = x; const [, n, t] = PUNTI[p.effetto], suo = !["doku", "fisso"].includes(p.effetto);
+    scelta.value = p.effetto; col.forEach((c, i) => { c.hidden = i >= n; if (document.activeElement !== c) c.value = esa(p.colori[i]); }); tre.hidden = !n;
+    velL.hidden = !suo; vel.value = p.veloce ? "1" : "0"; conL.hidden = p.effetto !== "onda"; con.checked = p.contrario;
+    testo.textContent = t + (suo ? " Lo muove la scheda da sola: finché è acceso non segue scene, Musica e CS2." : ""); };
+  return box;
+}
 function rigaLuce(l) {
   const id = l.id, trova = () => S.luci.find(x => x.id === id), imposta = d => { Object.assign(trova(), d); manda("regola", id, d); mostra(); };
   const lum = el("input", {type: "range", min: 5, max: 100, oninput: e => imposta({luminosita: e.target.value / 100})}), b = el("b");
@@ -609,7 +636,8 @@ function rigaLuce(l) {
     ...l.prese.map(p => { const i = el("input", {type: "number", min: 0, max: p.max, value: p.led});
       const f = el("form", {}, el("label", {}, p.nome, i), el("button", {className: "sec", textContent: "Applica"}));
       f.onsubmit = async e => { e.preventDefault(); const b = f.lastChild; b.disabled = true; S = await api.presa(id, p.i, +i.value || 0); b.disabled = false; mostra(); toast(`${p.nome}: ${i.value || 0} LED`); }; return f; })));
-  r.agg = x => { cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; girato(x.angolo); r.classList.toggle("spenta", !x.attiva); };
+  const pl = l.punti && puntiLuce(l, imposta); if (pl) r.append(pl);
+  r.agg = x => { if (pl) pl.agg(x.punti); cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; girato(x.angolo); r.classList.toggle("spenta", !x.attiva); };
   return r;
 }
 
