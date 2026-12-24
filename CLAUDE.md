@@ -1,0 +1,15 @@
+# DOKU
+
+Programma Windows (Python + pywebview) che comanda le luci LED: scene, colori, CS2. Lo usa un amico di Andrea, non un tecnico: testi in italiano semplice.
+
+**Ogni push su `main` arriva da solo sul PC dell'amico**: GitHub (`.github/workflows/pubblica.yml`) crea DOKU.zip, controlla che parta e lo pubblica; `aggiorna.py` lo scarica e lo installa. Il solo commit non basta, serve il push. Prima di fare push:
+
+- `.venv\Scripts\python.exe prova_aggiorna.py`: gli aggiornamenti funzionano ancora. Se si rompe `aggiorna.py`, l'amico resta fermo e va rimandato lo zip a mano.
+- `.venv\Scripts\python.exe pagina_prova.py`: l'interfaccia su http://127.0.0.1:8791, senza toccare le luci.
+- `DOKU.bat`: il programma vero, con le luci vere.
+
+Regole:
+- Nessun effetto lampeggia più di 3 volte al secondo (epilessia).
+- Gli effetti sono scritti due volte, `effetti.py` e `ui/index.html`: vanno cambiati insieme.
+- Il repository è pubblico: niente dati personali, password o token.
+- `DOKU.exe.config` serve: senza, .NET rifiuta le librerie scaricate da internet.

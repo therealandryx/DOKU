@@ -1,0 +1,527 @@
+"""Il motore: tiene la scena accesa, calcola i colori 30 volte al secondo e li manda alle luci."""
+import ctypes
+import json
+import os
+import secrets
+import struct
+import subprocess
+import sys
+import threading
+import time
+import winreg
+from pathlib import Path
+
+import numpy as np
+from openrgb import OpenRGBClient
+from openrgb.orgb import Device
+from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
+
+import cs2
+import govee
+import programmi
+from effetti import disegna
+
+QUI = Path(__file__).resolve().parent
+# nel pacchetto (PyInstaller) OpenRGB sta accanto a DOKU.exe e le impostazioni nel profilo dell'utente
+PACCO = getattr(sys, "frozen", False)
+APP = Path(sys.executable).parent if PACCO else QUI
+FILE = (Path(os.environ["LOCALAPPDATA"]) / "DOKU" if PACCO else QUI) / "impostazioni.json"
+PORTA = 6742
+FPS = 30
+NASCOSTO = 0x08000000        # CREATE_NO_WINDOW
+ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si può chiudere per sbaglio
+LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
+BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
+        "entrata": True, "aggiorna": True, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
+                  "velocita": 1.0, "forza": 1.0}}
+EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
+           "battito", "fuoco", "pioggia", "cadenti", "temporale", "lava", "riempi", "scontro"}
+
+
+def pulisci(s):
+    """Una scena valida qualunque cosa arrivi (finestra o file)."""
+    num = lambda x, a, b, d: min(b, max(a, float(x))) if isinstance(x, (int, float)) else d
+    col = [[int(num(v, 0, 255, 0)) for v in c[:3]] for c in (s.get("colori") or []) if isinstance(c, list) and len(c) >= 3][:5]
+    return {"nome": str(s.get("nome") or "La tua luce")[:40],
+            "effetto": s.get("effetto") if s.get("effetto") in EFFETTI else "fissa",
+            "colori": col or [[255, 10, 30]],
+            "velocita": num(s.get("velocita"), 0.2, 3.0, 1.0), "forza": num(s.get("forza"), 0.02, 1.0, 1.0)}
+
+
+def posizioni(dev):
+    """Posizione orizzontale 0..1 di ogni LED di un dispositivo OpenRGB."""
+    pos = []
+    singoli = [z for z in dev.zones if z.type == ZoneType.SINGLE and len(z.leds)]
+    for z in dev.zones:
+        n = len(z.leds)
+        if not n:
+            continue
+        p = [i / max(n - 1, 1) for i in range(n)] if n > 1 else [0.5]
+        if z.type == ZoneType.SINGLE and len(singoli) > 1:
+            p = [singoli.index(z) / (len(singoli) - 1)] * n
+        elif z.type == ZoneType.MATRIX and z.matrix_map:
+            largo = max(len(r) for r in z.matrix_map)
+            col = {led: x / max(largo - 1, 1) for r in z.matrix_map for x, led in enumerate(r) if led is not None}
+            p = [col.get(i, p[i]) for i in range(n)]
+        pos.extend(p)
+    return np.asarray(pos, float)
+
+
+def _exe():
+    for p in (APP / "OpenRGB", Path(r"C:\Program Files\OpenRGB")):
+        trovato = next(p.rglob("OpenRGB.exe"), None) if p.is_dir() else None
+        if trovato:
+            return trovato
+    return None
+
+
+# la libreria butta via quanti LED può avere ogni zona: li tengo, servono per riconoscere le prese ARGB
+_crea = Device.__init__
+
+
+def _crea_dev(self, data, *a, **k):
+    self.limiti = [(z.leds_min, z.leds_max) for z in data.zones]
+    _crea(self, data, *a, **k)
+
+
+Device.__init__ = _crea_dev
+
+
+def prese(dev):
+    """Le prese per strisce e ventole: OpenRGB non sa quanti LED ci sono attaccati, lo dice l'utente."""
+    return [{"i": i, "nome": z.name, "led": len(z.leds), "max": mx} for i, (z, (mn, mx)) in enumerate(zip(dev.zones, dev.limiti)) if mx > mn]
+
+
+def _manca_pawnio():
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\PawnIO"))
+        return False
+    except OSError:
+        return True
+
+
+class Luce:
+    """Una luce (di OpenRGB o Govee), con le regolazioni che ha scelto l'utente."""
+
+    def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=()):
+        self.id, self.nome, self.tipo, self.pos, self.manda, self.fps = id, nome, tipo, pos, manda, fps
+        self.prese = list(prese)
+        self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
+        self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
+
+
+class Motore:
+    def __init__(self):
+        self.imp = json.loads(json.dumps(BASE))
+        try:
+            self.imp.update({k: v for k, v in json.loads(FILE.read_text("utf-8")).items() if k in BASE})
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.imp["scena"] = pulisci(self.imp["scena"])
+        self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
+        nuovo = not self.imp["cs2"]["token"]
+        if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
+            self.imp["cs2"]["token"] = secrets.token_hex(12)
+        self.imp["mie"] = [pulisci(s) for s in self.imp["mie"]]
+        self.lock = threading.RLock()
+        self.inizio, self.prima = time.time(), None      # prima = (scena, inizio, quando è cambiata): serve alla dissolvenza
+        self.livello = 0.0                               # 0 spento .. 1 acceso, sale e scende piano
+        self.orgb, self.gv = {}, {}
+        self.client = self.proc = None
+        self.cercando, self.admin, self.avviso, self.disturbi = False, False, "", []
+        self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
+        self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
+        if nuovo:
+            self._scrivi()
+        self.giro = threading.Thread(target=self._giro, daemon=True)
+        self.giro.start()
+        self.cerca()
+
+    # ---------- impostazioni ----------
+    def salva(self):
+        """Scrive su disco poco dopo l'ultima modifica, non a ogni passo di un cursore."""
+        with self.lock:
+            if self._salva_t:
+                self._salva_t.cancel()
+            self._salva_t = threading.Timer(0.6, self._scrivi)
+            self._salva_t.daemon = True
+            self._salva_t.start()
+
+    def _scrivi(self):
+        with self.lock:
+            testo = json.dumps(self.imp, ensure_ascii=False, indent=1)
+            try:
+                FILE.parent.mkdir(parents=True, exist_ok=True)
+                tmp = FILE.with_suffix(".tmp")
+                tmp.write_text(testo, "utf-8")
+                tmp.replace(FILE)
+            except OSError:
+                self.avviso = "Non riesco a salvare le impostazioni: controlla che la cartella di DOKU sia scrivibile."
+
+    def scena(self, s):
+        with self.lock:
+            ora = time.time()
+            nuova, vecchia = pulisci(s), self.imp["scena"]
+            stesso = all(nuova[k] == vecchia[k] for k in ("effetto", "velocita"))
+            self.prima = (vecchia, self.inizio, ora)
+            if not stesso:
+                self.inizio = ora
+            self.imp["scena"], self.imp["acceso"] = nuova, True
+        self.salva()
+
+    def regola(self, id, dati):
+        with self.lock:
+            d = self.imp["dispositivi"].setdefault(id, {})
+            if "luminosita" in dati:
+                d["luminosita"] = min(1.0, max(0.05, float(dati["luminosita"])))
+            for k in ("attiva", "inverti"):
+                if k in dati:
+                    d[k] = bool(dati[k])
+        self.salva()
+
+    # ---------- luci ----------
+    def luci(self):
+        return [*self.orgb.values(), *self.gv.values()]
+
+    def cerca(self, permesso=False):
+        with self.lock:
+            if self.cercando:
+                return
+            self.cercando, self.avviso = True, ""
+        threading.Thread(target=self._cerca, args=(permesso,), daemon=True).start()
+
+    def _cerca(self, permesso):
+        try:
+            self._cerca_govee()
+            self._cerca_disturbi()
+            self._cerca_openrgb(permesso)
+        except Exception as e:
+            self.avviso = f"La ricerca si è interrotta ({type(e).__name__}). Premi Cerca di nuovo."
+        finally:
+            self.cercando = False
+        if self.rifai and self.vivo:                     # è caduto proprio mentre cercavo
+            self.rifai = False
+            self.cerca(self.admin)
+
+    def _cerca_disturbi(self):
+        try:
+            self.disturbi = list(programmi.aperti(self._miei()))
+        except OSError:
+            pass
+
+    def _cerca_govee(self):
+        trovate = govee.cerca()
+        if trovate is None:
+            self.avviso = "Un altro programma sta già comandando le Govee. Chiudilo e premi Cerca di nuovo."
+            return
+        for ip, modello in sorted(trovate.items()):
+            if ip not in self.gv:
+                g = govee.GoveeLan(ip)
+                g.start()
+                uguali = sum(l.nome.startswith(f"Govee {modello}") for l in self.gv.values())
+                nome = f"Govee {modello}" + (f" ({uguali + 1})" if uguali else "")
+                self.gv = {**self.gv, ip: Luce(ip, nome, "Wi-Fi", np.linspace(0, 1, 10), g.colors)}
+                self.gv[ip].govee = g
+
+    def _collega(self):
+        try:
+            # protocollo 3: dal 4 la libreria chiede i plugin, e OpenRGB senza finestra non risponde (10 s persi)
+            return OpenRGBClient("127.0.0.1", PORTA, "DOKU", 3)
+        except Exception:
+            return None
+
+    def _cerca_openrgb(self, permesso):
+        exe = _exe()
+        c = None if permesso else self._collega()
+        if c is None:
+            if exe is None:
+                self.avviso = "Manca OpenRGB, il componente che comanda le luci del PC. Senza funzionano solo le luci Wi-Fi."
+                return
+            avvio = time.time()
+            if permesso:
+                self._stacca()
+                self._ferma_openrgb()
+                rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), " ".join(ARG_OPENRGB), str(exe.parent), 0)
+                self.admin = rc > 32
+                if not self.admin:
+                    self.avviso = "Permesso non dato: la RAM resta fuori, le altre luci funzionano."
+            if not self.admin:
+                # OpenRGB chiede sempre di girare come amministratore: qui lo apro da utente normale,
+                # che basta per i dispositivi USB (il permesso serve solo per la RAM e per alcune schede madri)
+                self.proc = subprocess.Popen([str(exe), *ARG_OPENRGB], cwd=exe.parent,
+                                             env={**os.environ, "__COMPAT_LAYER": "RunAsInvoker"},
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                             creationflags=NASCOSTO)
+            self._aspetta_rilevamento(avvio)
+        # se OpenRGB era già aperto può stare ancora cercando: guardo finché l'elenco non si ferma
+        fine, uguali, visti = time.monotonic() + 40, 0, -1
+        while self.vivo and not self.rifai and time.monotonic() < fine and uguali < 2:
+            c = c or self._collega()
+            if c is not None:
+                n = len(c.devices)
+                if n != visti:
+                    visti, uguali = n, 0
+                    self._usa(c)
+                else:
+                    uguali += 1
+                    c.disconnect()
+                c = None
+            time.sleep(1.5)
+        if self.rifai:
+            return
+        if self.admin and _manca_pawnio():
+            self.avviso = "Per la RAM serve anche PawnIO, un driver gratuito: installalo da pawnio.eu, poi riapri DOKU e riprova."
+        if visti < 0:
+            self.avviso = "OpenRGB, che comanda le luci del PC, non risponde. Premi Cerca di nuovo; se non basta, riavvia il PC."
+
+    def _aspetta_rilevamento(self, avvio):
+        """Collegarsi mentre OpenRGB cerca i dispositivi blocca tutti e due per 10 secondi: aspetto
+        che nel suo registro compaia "Detection completed" (o al massimo 40 secondi: un mouse senza fili addormentato lo rallenta)."""
+        cartella, fine = Path(os.environ["APPDATA"]) / "OpenRGB" / "logs", time.monotonic() + 40
+        while self.vivo and time.monotonic() < fine:
+            time.sleep(0.4)
+            if self.proc and self.proc.poll() is not None:
+                return
+            try:
+                nuovi = [f for f in cartella.glob("OpenRGB_*.log") if f.stat().st_mtime >= avvio]
+                if any("Detection completed" in f.read_text("utf-8", errors="replace") for f in nuovi
+                       if f.stat().st_ctime >= avvio - 1):
+                    return
+            except OSError:
+                pass
+
+    def presa(self, id, i, n):
+        """L'utente ha detto quanti LED ci sono su una presa."""
+        with self.lock:
+            l = self.orgb.get(id)
+            p = next((p for p in l.prese if p["i"] == i), None) if l else None
+            if p is None:
+                return
+            self.imp["dispositivi"].setdefault(id, {}).setdefault("prese", {})[str(i)] = max(0, min(int(n), p["max"]))
+        self.salva()
+        c = self._collega()
+        if c:
+            self._usa(c)
+
+    def _misura_prese(self, client):
+        """Applica i LED per presa scelti dall'utente. True = qualcosa è cambiato, l'elenco va riletto."""
+        cambiato = False
+        for nome, dev in self._nomi(client):
+            for p in prese(dev):
+                n = self.imp["dispositivi"].get(nome, {}).get("prese", {}).get(str(p["i"]))
+                if n is not None and n != p["led"]:
+                    c = client.comms
+                    c.send_header(dev.device_id, PacketType.RGBCONTROLLER_RESIZEZONE, 8)
+                    c.send_data(struct.pack("ii", p["i"], n))
+                    cambiato = True
+        return cambiato
+
+    @staticmethod
+    def _nomi(client):
+        """I dispositivi con un nome diverso per ognuno. Le luci in rete le comando io, non OpenRGB."""
+        visti = {}
+        for dev in client.devices:
+            if (dev.metadata.location or "").startswith("IP:") or not (len(dev.leds) or prese(dev)):
+                continue
+            nome = dev.name.strip()
+            visti[nome] = k = visti.get(nome, 0) + 1
+            yield (f"{nome} ({k})" if k > 1 else nome), dev
+
+    def _usa(self, client):
+        """Passa a questa connessione e rifà l'elenco delle luci del PC."""
+        if self._misura_prese(client):
+            time.sleep(0.6)
+            nuovo = self._collega()
+            if nuovo:
+                client.disconnect()
+                client = nuovo
+        nuove = {}
+        for nome, dev in self._nomi(client):
+            try:
+                dev.set_mode("direct")
+            except Exception:
+                pass
+            manda = lambda rgb, d=dev: d.set_colors([RGBColor(*c) for c in rgb], fast=True)
+            nuove[nome] = Luce(nome, nome, "PC", posizioni(dev), manda,
+                               15 if dev.type in LENTI or "monitor" in nome.lower() else FPS, prese(dev))
+        with self.lock:                                  # mai a metà di un fotogramma
+            vecchio, self.client, self.orgb = self.client, client, nuove
+        if vecchio:
+            try:
+                vecchio.disconnect()
+            except Exception:
+                pass
+
+    def _stacca(self):
+        c, self.client, self.orgb = self.client, None, {}
+        if c:
+            try:
+                c.disconnect()
+            except Exception:
+                pass
+
+    def _ferma_openrgb(self):
+        if self.proc and self.proc.poll() is None:       # solo quello che ho aperto io
+            self.proc.terminate()
+            try:
+                self.proc.wait(5)
+            except subprocess.TimeoutExpired:
+                pass
+        self.proc = None
+
+    def _miei(self):
+        """I processi di OpenRGB aperti da DOKU. None = l'ho aperto col permesso di amministratore, il pid non lo so."""
+        return None if self.admin else {self.proc.pid} if self.proc else set()
+
+    def programmi(self):
+        """Gli altri programmi aperti che controllano i LED."""
+        self._cerca_disturbi()
+        return [{"nome": n, "nota": programmi.PROGRAMMI[n][0]} for n in self.disturbi]
+
+    def chiudi_programmi(self, nomi):
+        """Chiude quelli scelti e riprende il comando delle luci. Restituisce quelli che non si sono chiusi."""
+        rimasti = programmi.chiudi(set(nomi), self._miei())
+        self._cerca_disturbi()
+        self.sincronizza()
+        return rimasti
+
+    def sincronizza(self):
+        """Riprende il comando di tutte le luci e le fa ripartire insieme, dallo stesso istante."""
+        self.imp["acceso"] = True
+        if not self.cercando:
+            c = self._collega()
+            if c:
+                self._usa(c)                             # rilegge l'elenco e rimette ogni luce in modalità diretta
+            else:
+                self.cerca(self.admin)
+        with self.lock:
+            m = time.monotonic()
+            for l in self.luci():
+                l.nata, l.insieme, l.quando, l.ultimo = m, True, 0.0, None
+            for l in self.gv.values():
+                l.govee._rearm = [m]                     # rientra nello streaming, se l'app Govee l'aveva fatta uscire
+            self.inizio, self.prima = time.time(), None
+        self.salva()
+        threading.Thread(target=self._cerca_govee, daemon=True).start()      # quelle accese dopo DOKU
+
+    # ---------- disegno ----------
+    def colori(self, pos, ora):
+        s = self.imp["scena"]
+        col = disegna(s["effetto"], s["colori"], s["velocita"], pos, ora - self.inizio) * s["forza"]
+        if self.prima:
+            v, inizio, quando = self.prima
+            f = (ora - quando) / 0.45
+            if f >= 1:
+                self.prima = None
+            else:
+                f = max(0.0, f)
+                f = f * f * (3 - 2 * f)
+                col = disegna(v["effetto"], v["colori"], v["velocita"], pos, ora - inizio) * v["forza"] * (1 - f) + col * f
+        return col
+
+    def tutto(self, pos, ora):
+        """La scena, oppure CS2 quando comanda lui, con una dissolvenza tra i due."""
+        col = self.colori(pos, ora) if self.peso < 1 else 0.0
+        if self.peso > 0:
+            col = col * (1 - self.peso) + self.cs2.colori(pos, self.imp["cs2"]["morbido"]) * self.peso
+        return col
+
+    @staticmethod
+    def entrata(col, pos, e):
+        """Quando una luce si collega: il rosso si apre dal centro e dietro compare la scena (1,6 secondi)."""
+        d = np.abs(pos - 0.5) * 2
+        fronte, dietro = e / 0.7, (e - 0.55) / 0.8
+        rosso = np.clip((fronte - d) / 0.2, 0, 1)[:, None] * np.array([255.0, 10, 30])
+        scena = np.clip((dietro * 1.25 - d) / 0.25, 0, 1)[:, None]
+        return rosso * (1 - scena) + col * scena
+
+    @staticmethod
+    def _tinta(col, k):
+        """Sui LED i colori escono slavati: rendo la tinta più satura senza toccare la luminosità."""
+        c = np.clip(col, 0, 255) / 255.0
+        v = c.max(axis=1, keepdims=True)
+        t = np.divide(c, v, out=np.zeros_like(c), where=v > 0) ** 1.8
+        return np.clip((t * v * 255 * k).round(), 0, 255).astype(int)
+
+    def _giro(self):
+        prossimo = time.monotonic()
+        while self.vivo:
+            prossimo = max(prossimo + 1 / FPS, time.monotonic())
+            try:
+                self._fotogramma()
+            except Exception as e:
+                self.avviso = f"Un fotogramma non è riuscito ({type(e).__name__}: {e})"
+            time.sleep(max(0.0, prossimo - time.monotonic()))
+
+    def _fotogramma(self):
+        ora, m = time.time(), time.monotonic()
+        meta = 1.0 if self.imp["acceso"] else 0.0
+        self.livello += np.clip(meta - self.livello, -0.1, 0.1)
+        self.peso = min(1.0, max(0.0, self.peso + (0.12 if self.cs2.comanda(self.imp["cs2"]["attivo"]) else -0.06)))
+        with self.lock:
+            for l in self.luci():
+                if not len(l.pos) or m - l.quando < 1 / l.fps - 0.005:
+                    continue
+                d = self.imp["dispositivi"].get(l.id, {})
+                if m < l.lampo:                          # "Quale è?": tre bagliori bianchi
+                    b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
+                    rgb = np.full((len(l.pos), 3), int(255 * b))
+                else:
+                    pos = 1 - l.pos if d.get("inverti") else l.pos
+                    k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
+                    col = self.tutto(pos, ora)
+                    if m - l.nata < 1.6 and (self.imp["entrata"] or l.insieme):
+                        col = self.entrata(col, pos, m - l.nata)
+                    rgb = self._tinta(col, k)
+                chiave = rgb.tobytes()
+                if chiave == l.ultimo and m - l.quando < (0.3 if l.tipo == "Wi-Fi" else 1.0):
+                    continue
+                l.ultimo, l.quando = chiave, m
+                try:
+                    l.manda(rgb.tolist())
+                except Exception:
+                    if l.tipo == "PC":
+                        self._caduto()
+                        break
+
+    def _caduto(self):
+        """OpenRGB si è chiuso: lo riapro da solo, ma non più di 3 volte in 5 minuti."""
+        self._stacca()
+        m = time.monotonic()
+        self.cadute = [t for t in self.cadute if m - t < 300] + [m]
+        if len(self.cadute) <= 3:
+            if self.cercando:
+                self.rifai = True
+            else:
+                self.cerca(self.admin)
+        else:
+            self.avviso = "Il collegamento con le luci del PC continua a cadere. Premi Cerca di nuovo."
+
+    def chiudi(self):
+        if not self.vivo:
+            return
+        if self.imp["alla_chiusura"] == "spegni":
+            era, self.imp["acceso"] = self.imp["acceso"], False
+            time.sleep(0.6)
+            self.imp["acceso"] = era                     # alla prossima apertura riparte com'era
+        self.vivo = False
+        self.giro.join(1)
+        if self._salva_t:
+            self._salva_t.cancel()
+        self._scrivi()
+        for l in self.gv.values():
+            l.govee.stop()
+        self._stacca()
+        self._ferma_openrgb()
+
+    def stato(self):
+        with self.lock:
+            i = self.imp
+            return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
+                    "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
+                    "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
+                    "disturbi": self.disturbi, "admin": self.admin,
+                    "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese,
+                              "attiva": True, "inverti": False, "luminosita": 1.0,
+                              **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k != "prese"}} for l in self.luci()]}

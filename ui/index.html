@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOKU</title>
+<style>
+:root{
+  --muro:#0c1212; --piano:#131c1c; --alto:#1c2828; --bordo:#2b3a3a;
+  --testo:#e9f0ee; --tenue:#9bafab; --rosso:#ff2036; --rosso-scuro:#4a1118;
+  --font:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--muro);color:var(--testo);font:400 15px/1.4 var(--font);display:flex;flex-direction:column;overflow:hidden;user-select:none;cursor:default}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--testo);outline-offset:2px}
+h1,h2{font-weight:600;font-stretch:condensed;text-wrap:balance}
+h2{font-size:19px}
+
+/* ---- parete: insegna, scena accesa, striscia ---- */
+.parete{position:relative;flex:none;height:292px;overflow:hidden}
+#luce{position:absolute;inset:0;width:100%;height:100%}
+.barra{position:absolute;inset:0 0 auto;height:36px;display:flex;align-items:center;app-region:drag;-webkit-app-region:drag;z-index:3}
+.barra .stato{margin-left:24px;font-size:13px;color:var(--tenue)}
+.barra .fin{margin-left:auto;display:flex;height:100%;app-region:no-drag;-webkit-app-region:no-drag}
+.fin button{width:46px;height:100%;display:grid;place-items:center;color:var(--tenue)}
+.fin button:hover{background:#ffffff1a;color:var(--testo)}
+.fin button:last-child:hover{background:#c42b1c;color:#fff}
+.fin svg{width:10px;height:10px;stroke:currentColor;fill:none}
+.scena{position:absolute;inset:36px 32px 34px 24px;display:flex;align-items:center;gap:36px;z-index:2}
+.insegna{flex:none;width:208px;height:208px;padding:0;border-radius:16px;transition:transform .15s ease-out}
+.insegna:active{transform:scale(.97)}
+.insegna svg{width:100%;height:100%;overflow:visible;display:block}
+.insegna path{fill:var(--rosso-scuro);stroke:#6b1a24;stroke-width:5;transition:fill .25s,stroke .25s}
+.on .insegna path{fill:#ff2a3e;stroke:#ff8088}
+.on .insegna svg{filter:drop-shadow(0 0 5px #ff1428cc) drop-shadow(0 0 26px #ff142899)}
+.on .insegna.avvia svg{animation:avvia .7s linear}
+@keyframes avvia{0%{opacity:.25}30%{opacity:.8}45%{opacity:.45}100%{opacity:1}}
+.adesso{flex:1;min-width:0;max-width:640px}
+.adesso h1{font-size:46px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adesso p{color:#c6d3d0;margin-top:4px;min-height:21px}
+.comandi{display:flex;align-items:flex-end;gap:28px;margin-top:20px}
+.primo{height:44px;padding:0 20px;border-radius:10px;background:var(--testo);color:#0c1212;font-weight:600;white-space:nowrap;min-width:132px;transition:background-color .15s}
+.primo:hover{background:#fff}
+.primo:disabled{opacity:.4;cursor:default}
+.curs{flex:1;min-width:110px;max-width:220px;font-size:14px}
+.curs span{display:flex;justify-content:space-between}
+.curs b{font-weight:400;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:24px;background:none;cursor:pointer;display:block;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--testo) var(--p,50%),#ffffff38 var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:var(--testo);margin-top:-6px;box-shadow:0 1px 4px #0009}
+
+/* ---- pagine ---- */
+.schede{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 20px 0}
+nav{display:flex;gap:4px}
+#aggV{color:var(--tenue);font-size:14px;margin:4px 0 20px}
+.azioni{display:flex;gap:8px;margin-left:auto}
+dialog{margin:auto;width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;border:1px solid var(--bordo);border-radius:14px;background:var(--piano);color:var(--testo)}
+dialog::backdrop{background:#060a0acc}
+dialog h2{font-size:22px;margin-bottom:6px}
+dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
+#prElenco{margin:16px 0;display:grid;gap:4px}
+#prElenco label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+#prElenco input{width:20px;height:20px;accent-color:var(--rosso);flex:none}
+#prElenco small{display:block;color:var(--tenue);font-size:14px}
+.scelta{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+nav button{height:40px;padding:0 16px;border-radius:10px;color:var(--tenue);font-size:17px}
+nav button:hover{color:var(--testo)}
+nav button[aria-selected=true]{background:var(--alto);color:var(--testo)}
+main{flex:1;overflow-y:auto;padding:16px 24px 16px;scrollbar-color:var(--bordo) transparent}
+.titolo{display:flex;align-items:baseline;gap:12px;margin:0 0 12px}
+.titolo p{color:var(--tenue);font-size:14px}
+.griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:22px}
+#pronte{margin:0}
+.tess{position:relative}
+.tess>button:first-child{display:block;width:100%;text-align:left;border-radius:12px;background:var(--piano);overflow:hidden;padding:0;box-shadow:0 0 0 1px var(--bordo);transition:box-shadow .15s,background-color .15s}
+.tess>button:first-child:hover{background:var(--alto)}
+.tess>button[aria-pressed=true]{box-shadow:0 0 0 2px var(--rosso)}
+.tess canvas{display:block;width:100%;height:58px}
+.tess strong{display:block;font-weight:600;padding:9px 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tess small{display:block;font-size:13px;color:var(--tenue);padding:0 12px 10px}
+.tess .via{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;background:#0c1212cc;display:grid;place-items:center;opacity:0}
+.tess:hover .via,.via:focus-visible{opacity:1}
+.via svg{width:10px;stroke:currentColor}
+.mov{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:0}
+.mov canvas{height:28px}
+.mov strong{font-weight:400;font-size:14px;padding:5px 10px 7px}
+
+.crea{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:36px}
+.tav{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tav button{width:48px;height:48px;border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff2e}
+.tav button[aria-pressed=true]{box-shadow:0 0 0 3px var(--muro),0 0 0 5px var(--testo)}
+.tav .piu{color:var(--tenue);font-size:24px;line-height:1;background:var(--piano)}
+.tav .piu:hover{color:var(--testo)}
+.campo{position:relative;height:170px;border-radius:12px;cursor:crosshair;touch-action:none;
+  background:linear-gradient(#fff0,#fff),linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.campo i{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0008,0 2px 8px #0008;pointer-events:none}
+.rapidi{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}
+.rapidi button{width:29px;height:29px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff2e}
+.sec{height:40px;padding:0 16px;border-radius:10px;background:var(--alto);white-space:nowrap}
+.sec:hover{background:var(--bordo)}
+.sec:disabled{opacity:.45;cursor:default}
+.togli{margin-top:14px}
+.salva{display:flex;gap:10px;align-items:flex-end;margin-top:16px}
+.salva label{flex:1;max-width:300px;font-size:14px;color:var(--tenue)}
+.salva input{display:block;width:100%;height:40px;margin-top:4px;padding:0 12px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);user-select:text}
+
+.avviso{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:12px;background:#3a2a10;margin-bottom:14px}
+.avviso p{flex:1}
+.riga{display:grid;grid-template-columns:1fr 200px auto auto auto;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid var(--bordo)}
+.riga strong{font-weight:600;display:block}
+.riga small{color:var(--tenue);font-size:13px}
+.riga.spenta .curs{opacity:.4}
+.prese{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 24px;padding-bottom:4px}
+.prese p{flex-basis:100%;font-size:14px;color:var(--tenue)}
+.prese form,.prese label{display:flex;align-items:center;gap:8px;font-size:14px}
+.prese input{width:72px;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--bordo);background:var(--piano);user-select:text}
+.prese .sec{height:36px;padding:0 12px}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.sw input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--bordo);position:relative;cursor:pointer;margin:0;transition:background-color .15s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--testo);transition:transform .15s ease-out}
+.sw input:checked{background:var(--rosso)}
+.sw input:checked::after{transform:translateX(16px)}
+.fondo{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 26px}
+.vuoto{max-width:560px;padding:8px 0 4px}
+.vuoto ul{padding-left:20px;margin-top:8px;color:var(--tenue)}
+.cs{display:grid;grid-template-columns:1fr auto;gap:14px 28px;align-items:center;margin-bottom:16px}
+.cs h2{font-size:24px}
+.cs p{color:var(--tenue);max-width:62ch;margin-top:2px}
+.cs .az{display:flex;gap:10px;justify-content:flex-end}
+.cs .op{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 28px}
+.eff{grid-template-columns:repeat(5,1fr);margin:0}
+.eff{gap:9px}
+.eff canvas{height:27px}
+.eff strong{font-size:15px;padding:5px 12px 0}
+.eff small{padding-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- entrata ---- */
+#entrata{position:fixed;inset:0;width:100%;height:100%;z-index:10}
+.insegna,.adesso,nav,main,.barra .stato,#luce{transition:opacity .45s ease-out,transform .55s cubic-bezier(.2,.8,.2,1)}
+.attesa .insegna,.attesa .adesso,.attesa .schede,.attesa main,.attesa .stato,.attesa #luce{opacity:0;transition:none}
+.volo .insegna{opacity:0!important;transition:none}
+.attesa .adesso{transform:translateX(-24px)}
+.attesa .schede,.attesa main{transform:translateY(22px)}
+.schede{transition-delay:.08s}main{transition-delay:.16s}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--testo);color:#0c1212;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s ease-out}
+.toast.su{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){.crea{grid-template-columns:1fr;gap:24px}.insegna{width:160px;height:160px}.scena{gap:24px}.adesso h1{font-size:36px}.eff{grid-template-columns:repeat(3,1fr)}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="attesa">
+<section class="parete" id="parete">
+  <canvas id="luce"></canvas>
+  <div class="barra">
+    <span class="stato" id="stato" role="status"></span>
+    <div class="fin">
+      <button data-f="min" aria-label="Riduci a icona"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+      <button data-f="max" aria-label="Ingrandisci"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
+      <button data-f="chiudi" aria-label="Chiudi"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+    </div>
+  </div>
+  <div class="scena">
+    <button class="insegna" id="insegna"><svg viewBox="60 40 880 920" aria-hidden="true"><path fill-rule="evenodd" d="M918.5 594.0L916.5 591.5L913.2 588.8L904.0 585.8L880.2 576.2L863.2 571.0L850.2 569.0L726.2 569.2L725.0 570.8L723.8 578.5L722.2 579.5L684.0 579.2L683.2 578.5L683.2 528.2L684.8 514.5L687.8 503.5L692.5 493.2L699.5 483.8L704.8 478.8L710.0 474.8L721.5 468.2L725.2 464.5L726.5 461.5L722.8 455.5L718.2 451.8L710.2 448.0L694.5 442.0L680.5 435.0L669.2 430.2L659.0 427.0L645.8 424.2L634.8 423.0L622.8 422.8L601.2 424.2L543.5 434.0L514.8 436.8L497.8 436.8L487.0 436.0L473.5 434.0L466.0 432.2L460.5 432.2L446.8 434.0L430.2 437.2L417.5 441.2L408.2 445.5L399.5 451.0L389.2 460.5L385.2 466.0L384.0 471.2L384.5 478.0L385.2 480.2L387.2 483.2L393.2 490.5L409.8 507.2L411.0 507.8L429.0 506.5L440.8 522.8L445.0 530.8L448.0 537.8L449.8 544.8L449.8 562.2L447.0 582.5L444.2 587.2L439.8 591.2L423.8 596.0L387.5 604.0L379.2 604.0L376.0 602.5L373.8 600.0L372.0 594.5L372.0 586.5L373.5 565.0L373.5 545.8L372.8 535.5L370.8 522.8L365.2 503.2L365.8 494.8L365.5 489.0L363.8 483.8L360.8 478.2L356.8 473.0L352.5 469.0L347.5 466.0L345.2 465.5L325.5 467.0L289.0 471.0L288.2 471.5L288.0 490.8L289.2 500.0L291.2 509.0L294.2 518.8L298.2 528.8L306.8 545.5L310.8 554.8L314.8 566.5L317.8 580.2L318.8 591.8L317.8 607.8L315.5 613.2L310.8 618.8L304.0 621.8L275.8 631.0L257.2 636.0L243.2 638.8L232.5 639.0L227.8 638.0L225.8 637.0L219.5 631.0L216.5 629.5L213.2 628.8L206.5 629.0L187.2 633.0L172.8 637.0L154.0 644.0L82.0 673.2L81.0 674.2L113.8 685.0L119.0 688.5L124.5 696.8L131.0 702.5L138.5 705.8L143.0 706.5L147.8 706.5L153.2 705.8L295.5 671.8L313.0 668.5L313.8 669.0L314.2 670.5L315.2 680.8L315.0 693.5L314.0 701.5L310.0 718.8L306.8 728.2L301.0 742.0L300.2 748.5L302.0 755.8L304.0 760.8L307.0 766.5L311.5 773.0L314.2 776.2L321.2 782.8L326.2 786.2L332.2 789.5L341.8 792.8L349.0 793.8L356.8 793.5L362.5 792.5L400.8 778.8L407.0 778.5L457.0 780.8L504.5 783.8L535.8 786.8L583.5 792.2L584.2 793.5L574.5 871.2L573.5 872.5L569.8 873.8L552.5 876.0L547.8 878.0L545.8 879.5L543.8 882.0L542.0 886.2L541.5 889.2L541.5 892.5L548.5 897.0L554.8 903.2L560.8 911.8L572.0 930.8L576.2 935.8L578.2 936.0L584.2 933.8L593.5 932.8L599.8 930.2L604.0 926.8L607.5 921.0L608.8 917.0L611.8 901.2L634.5 805.8L638.0 805.8L661.8 811.0L696.8 819.8L703.5 820.8L714.5 821.2L721.8 820.8L727.2 819.8L736.2 816.8L742.5 813.5L748.2 809.5L751.5 806.8L758.0 799.8L757.8 797.5L753.0 788.8L747.2 782.5L742.8 779.2L736.8 776.2L729.2 774.0L723.8 773.0L710.0 772.0L705.5 770.8L699.2 767.5L690.8 759.8L683.5 756.0L671.5 753.2L664.0 753.0L660.2 754.0L649.0 759.0L647.5 758.2L647.0 752.0L669.8 639.5L671.8 635.2L675.8 632.0L681.0 630.2L731.8 627.8L751.8 625.8L775.0 626.0L792.8 627.8L821.8 631.8L842.0 633.2L863.2 632.8L911.2 628.8L911.5 627.5L903.0 604.0L901.5 598.2L906.0 597.0L917.0 595.5L918.5 595.0ZM450.0 639.8L450.8 640.5L442.0 716.8L440.0 723.8L437.5 728.0L434.2 731.2L428.8 734.0L425.0 734.8L403.5 733.8L368.5 734.2L367.5 733.2L367.8 658.8L368.8 657.0L370.8 655.0L402.2 643.8L415.8 640.0L429.0 638.0L439.5 638.0ZM520.0 630.0L522.2 628.8L603.8 628.5L604.5 629.2L590.0 743.2L589.2 744.0L484.5 734.2L483.0 733.2L516.8 634.5L518.0 632.0ZM585.2 474.0L586.8 476.5L595.2 502.8L599.5 512.0L604.0 519.8L607.0 528.5L608.0 535.0L608.0 545.0L605.0 566.0L604.0 579.5L601.5 582.0L597.8 583.8L520.0 583.8L519.5 582.8L519.5 525.2L518.8 513.5L516.5 509.8L511.8 504.8L506.8 501.0L496.5 495.0L496.0 494.0L503.8 488.8L513.8 483.8L521.5 480.8L535.5 477.0L548.8 475.0L559.0 474.2ZM157.0 415.0L170.0 431.8L178.8 444.5L184.2 450.2L188.8 453.2L194.5 455.5L199.2 456.2L205.5 456.2L211.2 455.5L222.2 452.8L322.0 422.0L413.0 395.8L444.5 387.8L478.2 380.8L501.0 377.0L525.8 373.8L547.0 371.8L579.2 370.0L617.0 370.0L648.2 371.8L682.0 372.8L765.2 372.5L772.5 370.8L776.0 368.8L778.2 366.8L782.8 359.0L783.8 355.2L783.8 349.8L782.8 346.8L780.8 343.5L776.5 340.0L772.0 338.0L749.5 333.0L729.5 329.2L713.5 327.0L701.2 326.0L669.2 326.2L618.0 329.0L527.0 336.0L464.8 342.2L464.0 341.5L464.0 339.2L467.8 312.2L469.8 290.8L471.5 286.5L475.0 283.2L479.0 281.8L519.2 275.8L566.8 270.8L584.5 267.8L596.5 264.8L608.5 260.8L623.2 253.8L623.8 252.8L622.8 244.5L620.8 234.8L619.0 230.8L616.0 227.5L614.0 226.2L607.2 224.0L576.2 218.0L557.5 216.8L546.2 216.8L536.5 218.0L529.2 220.2L525.0 222.2L512.5 231.0L504.5 235.0L495.8 237.0L489.2 236.8L484.2 235.5L482.8 234.2L484.8 214.2L486.8 206.2L488.0 204.0L491.0 201.0L497.0 198.0L522.2 189.8L531.5 188.0L583.8 184.8L627.5 183.2L634.5 182.5L640.0 179.5L643.2 175.2L645.8 168.8L646.5 165.0L646.5 161.2L645.5 156.2L642.5 150.2L635.2 144.0L628.0 140.0L622.0 138.0L585.8 132.0L567.0 130.2L552.2 130.2L543.5 131.0L528.5 134.0L517.5 138.0L510.0 140.0L492.8 142.2L492.0 141.5L493.8 112.2L494.0 93.0L492.8 87.5L487.8 79.2L482.5 73.8L479.2 71.2L470.2 67.0L458.0 65.0L436.5 65.0L426.0 63.8L425.0 65.8L420.0 95.8L419.5 103.5L420.0 113.8L421.0 118.8L424.2 128.8L436.8 156.0L436.2 157.8L365.8 175.2L322.2 187.0L284.8 199.0L268.5 205.0L256.0 210.5L262.0 220.0L264.5 222.5L278.2 224.8L289.2 228.0L299.0 232.8L307.2 239.0L309.5 240.0L314.5 239.8L424.5 215.2L425.2 216.0L425.0 226.0L423.0 239.2L421.8 243.5L419.5 248.0L417.2 250.5L414.2 252.2L409.0 253.2L401.8 253.0L386.2 250.0L368.2 248.5L352.5 249.2L341.8 251.0L333.8 253.0L317.2 259.0L304.5 265.5L297.8 269.5L265.5 292.5L265.5 293.0L287.5 306.8L302.0 317.8L306.8 319.8L310.8 320.2L318.2 319.5L346.8 312.8L375.5 307.0L384.0 305.8L407.5 303.8L408.5 304.5L408.2 337.0L408.8 352.2L407.0 357.2L404.2 360.0L400.2 361.8L382.8 365.0L339.2 376.0L318.2 380.0L297.8 382.0L284.5 382.0L271.5 380.8L261.0 380.8L250.0 382.0L240.5 384.0L223.0 389.0L196.5 398.2L158.0 413.2L157.0 414.0Z"/></svg></button>
+    <div class="adesso">
+      <h1 id="nome"></h1>
+      <p id="desc"></p>
+      <div class="comandi">
+        <button class="primo" id="acceso"></button>
+        <label class="curs"><span>Luminosità <b id="lumV"></b></span><input type="range" id="lum" min="5" max="100"></label>
+        <label class="curs" id="velBox"><span>Velocità <b id="velV"></b></span><input type="range" id="vel" min="0" max="100"></label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="schede">
+<nav role="tablist">
+  <button role="tab" data-p="scene">Scene</button>
+  <button role="tab" data-p="colori">Colori</button>
+  <button role="tab" data-p="cs2">CS2</button>
+  <button role="tab" data-p="luci">Le tue luci</button>
+</nav>
+<div class="azioni">
+  <button class="sec" id="aggOra" hidden title="DOKU si chiude e si riapre aggiornato">Aggiorna DOKU</button>
+  <button class="sec" id="sincro" title="Riprende il comando di tutte le luci e le fa ripartire insieme">Sincronizza le luci</button>
+  <button class="sec" id="libera" title="Chiude iCUE, Synapse, CAM e gli altri programmi che si riprendono i colori">Chiudi gli altri programmi LED</button>
+</div>
+</div>
+<dialog id="prog" aria-labelledby="prT">
+  <h2 id="prT">Chiudi gli altri programmi LED</h2>
+  <p>Questi programmi sono aperti e possono riprendersi i colori. Togli la spunta a quelli che vuoi tenere.</p>
+  <div id="prElenco"></div>
+  <p>Windows può chiederti il permesso. Non vengono disinstallati: tornano quando li riapri o al prossimo avvio del PC.</p>
+  <div class="scelta"><button class="sec" id="prNo">Annulla</button><button class="primo" id="prSi"></button></div>
+</dialog>
+
+<main>
+  <section id="p-scene">
+    <div id="mieBox"><div class="titolo"><h2>Salvate da te</h2></div><div class="griglia" id="mie"></div></div>
+    <div class="titolo"><h2>Pronte</h2><p>Clicca una scena: le luci cambiano subito.</p></div>
+    <div class="griglia" id="pronte"></div>
+  </section>
+
+  <section id="p-colori" hidden>
+    <div class="crea">
+      <div>
+        <div class="titolo"><h2>Colori</h2><p id="colAiuto"></p></div>
+        <div class="tav" id="tav"></div>
+        <div class="campo" id="campo" tabindex="0" role="application" aria-label="Scegli il colore: frecce sinistra e destra per la tinta, su e giù per schiarire"><i id="punto"></i></div>
+        <div class="rapidi" id="rapidi"></div>
+        <button class="sec togli" id="togli">Togli questo colore</button>
+      </div>
+      <div>
+        <div class="titolo"><h2>Movimento</h2><p>Come si muovono i colori sulle luci.</p></div>
+        <div class="griglia mov" id="mov"></div>
+        <form class="salva" id="salva"><label>Nome della scena<input id="nuovo" maxlength="40" autocomplete="off" placeholder="Es. Serata film"></label><button class="primo">Salva scena</button></form>
+      </div>
+    </div>
+  </section>
+
+  <section id="p-cs2" hidden>
+    <div class="cs">
+      <div><h2 id="csT"></h2><p id="csP"></p></div>
+      <div class="az"><button class="primo" id="csCollega">Collega CS2</button><button class="sec" id="csScollega">Scollega CS2</button><button class="sec" id="csFinta"></button></div>
+      <div class="op">
+        <label class="sw"><input type="checkbox" id="csAttivo">Le luci seguono CS2 quando gioco</label>
+        <label class="sw"><input type="checkbox" id="csMorbido">Attenua flash e lampi</label>
+      </div>
+    </div>
+    <div class="titolo"><h2>Cosa fanno le luci</h2><p>Clicca un momento per provarlo sulle tue luci.</p></div>
+    <div class="griglia eff" id="csEff"></div>
+  </section>
+
+  <section id="p-luci" hidden>
+    <div id="avvisi"></div>
+    <div id="lista"></div>
+    <div class="fondo">
+      <button class="sec" id="cerca">Cerca di nuovo</button>
+      <button class="sec" id="permesso" title="Windows chiede il permesso di amministratore">Attiva anche la RAM</button>
+    </div>
+    <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
+    <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
+    <label class="sw"><input type="checkbox" id="aggAuto">Aggiornamenti automatici</label>
+    <p id="aggV"></p>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id), hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), css = c => `rgb(${c.map(Math.round).join()})`;
+const el = (tag, p = {}, ...figli) => { const e = Object.assign(document.createElement(tag), p); e.append(...figli); return e; };
+
+/* ---- effetti: copia in JavaScript di effetti.py ---- */
+const uno = (() => {
+  const {sin, cos, exp, floor, abs, max, min, PI} = Math, mod = x => x - floor(x), ss = f => f * f * (3 - 2 * f);
+  const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], per = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  const giro = (c, u) => { const s = c.length > 1 ? [...c, ...c.slice(1, -1).reverse()] : c, k = s.length; u = mod(u) * k; const i = floor(u) % k; return mix(s[i], s[(i + 1) % k], ss(u - floor(u))); };
+  const fila = (c, u) => { const k = c.length - 1; if (k < 1) return c[0]; u = max(0, min(1, u)) * k; const i = min(floor(u), k - 1); return mix(c[i], c[i + 1], ss(u - i)); };
+  const caso = x => mod(sin(x) * 43758.5453), ARC = [[255, 30, 30], [255, 200, 0], [40, 230, 60], [0, 200, 255], [60, 60, 255], [200, 40, 255]];
+  const altri = c => c.length > 1 ? c.slice(1) : [c[0].map(q => q * .4 + 153)];      // sopra al fondo
+  function uno(fx, c, v, p, t, n) {      // il colore del LED n, che sta in p (0..1)
+    const tt = t * v, k = c.length;
+    switch (fx) {
+      case "fissa": return per(c[0], .85 + .15 * cos(p * PI));
+      case "onda": return giro(c, p - tt / 22);
+      case "arcobaleno": return giro(ARC, p - tt / 14);
+      case "respiro": { const b = 9 / v; return per(giro(c, t / b * 2 / max(2, 2 * k - 2)), .7 + .3 * (.5 - .5 * cos(4 * PI * t / b))); }
+      case "fuoco": {
+        const x = p * 9, h = max(0, min(1, .5 + .5 * (.42 * sin(tt * .61 + x * 1.3 + 1.7) + .3 * sin(tt * 1.37 - x * 2.1 + .4) + .18 * sin(tt * 2.93 + x * 3.7 + 2.9) + .1 * sin(tt * 5.11 - x * 5.3 + 4.1))));
+        const fl = mix(c[0], [255, 190, 80], .45); return per(mix(mix(per(c[0], .62), c[0], min(1, h * 2)), fl, max(0, h * 2 - 1)), .55 + .7 * h ** 1.3); }
+      case "sfumatura": return fila(c, p);
+      case "aurora": return per(fila(c, .5 + .28 * sin(p * 5.1 + tt * .5) + .22 * sin(p * 8.7 - tt * .33 + 2)), .35 + .65 * (.5 + .5 * sin(p * 6.3 - tt * .7 + 1.3)) ** 1.5);
+      case "scia": { let o = per(c[0], .07); c.forEach((q, j) => { const d = mod(tt * .16 + j / k - p); o = mix(o, q, max(exp(-d / .13), exp(-(1 - d) / .012))); }); return o; }
+      case "supercar": { const ph = tt * .4 % 2, d0 = ph < 1 ? 1 : -1, d = (ss(ph < 1 ? ph : 2 - ph) - p) * d0; return mix(k > 1 ? per(c[1], .25) : per(c[0], .06), c[0], exp(-abs(d) / (d >= 0 ? .12 : .025))); }
+      case "centro": { const d = abs(p - .5) * 2; return per(giro(c, d * .7 - tt * .2), .25 + .75 * (.5 + .5 * cos(2 * PI * (d * 1.4 - tt * .5))) ** 2); }
+      case "scintille": { const i = n + floor(p * 997), x = tt * .7 + mod(i * .618), s = floor(x), punti = k > 1 ? c.slice(1) : [c[0].map(q => q * .4 + 153)];
+        return mix(per(c[0], .22), punti[floor(caso(i * 39.425 + s * 11.135) * punti.length) % punti.length], caso(i * 12.9898 + s * 78.233) > .72 ? sin(PI * mod(x)) ** 2 : 0); }
+      case "battito": { const x = t * (.55 + .4 * v), h = mod(x); return per(c[floor(x) % k], .16 + .84 * min(1, exp(-(((h - .12) / .07) ** 2)) + .65 * exp(-(((h - .38) / .09) ** 2)))); }
+      case "pioggia": { let o = per(c[0], .12); const al = altri(c);
+        for (let j = 0; j < 6; j++) { const x = tt * .45 + j / 6, s = floor(x), h = x - s, d = abs(p - caso(j * 12.9898 + s * 78.233)); o = mix(o, al[(j + s) % al.length], exp(-(((d - h * .22) / .03) ** 2)) * (1 - h) ** 1.5); } return o; }
+      case "cadenti": { let o = per(c[0], .1); const al = altri(c);
+        for (let j = 0; j < 3; j++) { const x = tt * .3 + j / 3, s = floor(x), q = (x - s) * 2; if (q >= 1) continue;
+          const d = q * 1.5 - .1 - (caso(j * 39.425 + s * 11.135) > .5 ? p : 1 - p); o = mix(o, al[(j + s) % al.length], exp(-abs(d) / (d >= 0 ? .16 : .012)) * (1 - q ** 3)); } return o; }
+      case "lava": { let w = 0, o = [0, 0, 0];
+        for (let j = 0; j < max(k, 3); j++) { const a = exp(-(((p - .5 - .5 * sin(tt * (.23 + .07 * j) + j * 2.1)) / .17) ** 2)); w += a; o = o.map((y, i) => y + c[j % k][i] * a); }
+        return per(o, (.12 + .88 * min(1, w)) / max(w, 1e-6)); }
+      case "temporale": { const o = per(c[0], .1 + .12 * (.5 + .5 * sin(p * 5 + tt * .4))), x = t * (.3 + .2 * v), s = floor(x), h = x - s, al = altri(c);
+        if (caso(s * 78.233 + 3.1) <= .35) return o;
+        return mix(o, al[s % al.length], min(1, .6 * exp(-(((h - .06) / .025) ** 2)) + (h >= .16 ? exp(-(h - .16) / .1) : 0)) * exp(-(((p - caso(s * 12.9898)) / .32) ** 2))); }
+      case "riempi": { const g = k > 1 ? c : [c[0], per(c[0], .12)], x = tt * .25, j = floor(x), e = ss(min(1, (x - j) / .8)) * 1.2 - .1;
+        return mix(mix(g[j % g.length], g[(j + 1) % g.length], max(0, min(1, (e - p) / .05 + .5))), [255, 255, 255], exp(-(((p - e) / .03) ** 2)) * .5); }
+      case "scontro": { const h = mod(tt * .4), a = c[0], b = c[1 % k], buio = a.map((y, i) => (y + b[i]) * .03);
+        if (h < .5) { const x = (h * 2) ** 2 * .5, co = d => exp(-abs(d) / (d >= 0 ? .12 : .015)); return mix(mix(buio, a, co(x - p)), b, co(x - 1 + p)); }
+        const q = (h - .5) * 2, d = abs(p - .5), col = mix(mix(a, b, max(0, min(1, (p - .5) / .1 + .5))), [255, 255, 255], (1 - q) ** 4 * .7);
+        return mix(buio, col, min(1, exp(-(((d - q * .6) / .08) ** 2)) * (1 - q) + exp(-((d / .18) ** 2)) * (1 - q) ** 4)); }
+    }
+    return c[0];
+  }
+  return uno;
+})();
+const pulita = (c, fx) => c.length === 1 && ["onda", "respiro", "sfumatura"].includes(fx) ? [c[0], c[0].map(v => Math.trunc(v * .35))] : c;
+
+/* nome, quanti colori usa, si muove, spiegazione */
+const FX = {
+  fissa: ["Fermo", 1, 0, "Un colore solo, fermo"], sfumatura: ["Sfumatura", 5, 0, "I colori in fila, fermi"], respiro: ["Respiro", 5, 1, "Sale e scende piano"],
+  onda: ["Onda", 5, 1, "I colori scorrono di lato"], aurora: ["Aurora", 5, 1, "Veli che si spostano piano"], lava: ["Lava", 5, 1, "Bolle lente che si fondono"],
+  scia: ["Cometa", 5, 1, "Una scia per ogni colore"], supercar: ["Va e torna", 2, 1, "Una luce che va e torna"], centro: ["Dal centro", 5, 1, "Onde dal centro verso i lati"],
+  scintille: ["Scintille", 5, 1, "Puntini che si accendono"], battito: ["Battito", 5, 1, "Pulsa come un cuore"], fuoco: ["Fuoco", 1, 1, "Fiamma viva"],
+  pioggia: ["Pioggia", 5, 1, "Gocce che si allargano"], cadenti: ["Stelle cadenti", 5, 1, "Strisce veloci ogni tanto"], temporale: ["Temporale", 5, 1, "Nuvole scure e lampi"],
+  riempi: ["Riempimento", 5, 1, "Un colore copre l'altro"], scontro: ["Scontro", 2, 1, "Due luci si scontrano"], arcobaleno: ["Arcobaleno", 0, 1, "Tutti i colori"],
+};
+const sc = (nome, desc, effetto, colori, velocita = 1, forza = 1) => ({nome, desc, effetto, colori: colori.split(" ").map(hex), velocita, forza});
+const PRONTE = [
+  sc("Veleno", "Bolle rosse e viola", "lava", "ff0a1e 7a00ff ff2a00"),
+  sc("Tossico", "Veli verde acido", "aurora", "3dff00 00ff8c b4ff00"),
+  sc("Insegna", "Rosso LED pieno", "fissa", "ff0a1e"),
+  sc("Battito", "Rosso che pulsa", "battito", "ff0a28", .8),
+  sc("Duello", "Rosso contro blu", "scontro", "ff0a1e 143cff"),
+  sc("Neon", "Scie rosa e azzurre", "scia", "ff1ea0 1edcff", 1.4),
+  sc("Tramonto", "Arancio, rosa e viola", "onda", "ff8a3d ff2d7a 7b3dff", 1.6),
+  sc("Oceano", "Blu che scorre piano", "onda", "0028ff 00a0ff 00ffc8"),
+  sc("Temporale", "Nuvole blu e lampi", "temporale", "2d1eb4 dce6ff"),
+  sc("Camino", "Per film e relax", "fuoco", "ff6e23", 1, .5),
+  sc("Luce calda", "Per studiare o lavorare", "fissa", "ffd2a0", 1, .8),
+  sc("Notte", "Rosso bassissimo", "fissa", "ff1e00", 1, .08),
+];
+const RAPIDI = "ff0a1e ff6400 ffc800 3dff00 00ffb4 00b4ff 1428ff 7a00ff ff1ea0 ffd2a0 ffffff".split(" ").map(hex);
+
+/* ---- collegamento col programma (nel browser: pagina_prova.py mette lo stesso window.pywebview) ---- */
+let api, S = null, pagina = "scene", sel = 0, HS = [0, 1], chiavi = {};
+let toastT;
+function toast(t) { $("toast").textContent = t; $("toast").classList.add("su"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("su"), 2600); }
+
+/* mentre trascini mando al massimo 12 modifiche al secondo, l'ultima sempre */
+const attese = {};
+function manda(cosa, ...a) {
+  const q = attese[cosa] || (attese[cosa] = {t: 0, u: 0}); clearTimeout(q.t);
+  const via = () => { q.u = Date.now(); q.t = 0; api[cosa](...a); };
+  if (Date.now() - q.u > 80) via(); else q.t = setTimeout(via, 80);
+}
+const inAttesa = () => Object.values(attese).some(q => q.t || Date.now() - q.u < 700);
+
+/* ---- scena accesa ---- */
+let prima = null;
+function accendi(s, {tieni = false} = {}) {
+  prima = {s: S.scena, inizio: S.inizio, da: Date.now()};
+  if (s.effetto !== S.scena.effetto || s.velocita !== S.scena.velocita) S.inizio = Date.now() / 1000;
+  S.scena = {nome: s.nome, effetto: s.effetto, colori: s.colori.map(c => c.slice()), velocita: s.velocita, forza: s.forza ?? 1}; S.acceso = true;
+  manda("scena", S.scena);
+  if (S.cs2.comanda) toast("Ora comanda CS2: la scena torna a fine partita");
+  if (!tieni) { sel = 0; tinta(); }
+  mostra();
+}
+/* toccando colori o movimento la scena diventa "La tua luce" */
+const modifica = (d, o) => accendi({...S.scena, nome: "La tua luce", ...d}, o);
+function potenza(si) { S.acceso = si; manda("accendi", si); mostra(); if (si) { $("insegna").classList.remove("avvia"); void $("insegna").offsetWidth; $("insegna").classList.add("avvia"); } }
+
+/* ---- disegno ---- */
+const N = 64, striscia = new Float32Array(N * 3), mini = el("canvas", {width: N, height: 1}), gm = mini.getContext("2d"), im = gm.createImageData(N, 1);
+let liv = 0, viste = [];
+const calmo = matchMedia("(prefers-reduced-motion:reduce)");
+const colore = (s, p, t, i) => uno(s.effetto, pulita(s.colori, s.effetto), s.velocita, p, t, i);
+function anteprima(cv, s, t) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = W / 2;
+  g.clearRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const c = colore(s, i / (n - 1), t, i).map(v => Math.min(255, v) * Math.max(.3, s.forza ?? 1));
+    g.fillStyle = css(c); g.globalAlpha = .55; g.fillRect(i * 2, 0, 2, H); g.globalAlpha = 1; g.fillRect(i * 2, H - 5, 2, 5);
+  }
+  const v = g.createLinearGradient(0, 0, 0, H - 5); v.addColorStop(0, "#131c1ce6"); v.addColorStop(1, "#131c1c00"); g.fillStyle = v; g.fillRect(0, 0, W, H - 5);
+}
+let ultimo = 0;
+function giro(ms) {
+  requestAnimationFrame(giro);
+  if (!S || document.hidden || ms - ultimo < 30) return;
+  const dt = Math.min(.1, (ms - ultimo) / 1000); ultimo = ms;
+  const ora = Date.now() / 1000, meta = S.acceso ? 1 : 0; liv += Math.max(-dt * 3, Math.min(dt * 3, meta - liv));
+  const cv = $("luce"), dpr = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  let f = prima ? (Date.now() - prima.da) / 450 : 1; if (f >= 1) { prima = null; f = 1; }
+  // nella finestra la luminosità non scende mai sotto un minimo, altrimenti non si vedrebbe che colore è
+  const k = liv * (.35 + .65 * S.luminosita);
+  for (let i = 0; i < N; i++) {
+    let c = colore(S.scena, i / (N - 1), ora - S.inizio, i).map(v => v * Math.max(.3, S.scena.forza));
+    if (prima) { const v = colore(prima.s, i / (N - 1), ora - prima.inizio, i); c = c.map((q, j) => v[j] * Math.max(.3, prima.s.forza) * (1 - f) + q * f); }
+    if (vivo && S.cs2.comanda) c = vivo.col.slice(i * 3, i * 3 + 3);
+    im.data.set([c[0] * k, c[1] * k, c[2] * k, 255], i * 4);
+  }
+  gm.putImageData(im, 0, 0);
+  const g = cv.getContext("2d"); g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = true;
+  g.fillStyle = "#0c1212"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "lighter"; g.globalAlpha = .62; g.drawImage(mini, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  const b = 34 * dpr, v = g.createLinearGradient(0, 0, 0, H - b / 2); v.addColorStop(0, "#0c1212"); v.addColorStop(.35, "#0c1212f2"); v.addColorStop(.75, "#0c12129e"); v.addColorStop(1, "#0c121200");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  // la striscia: diodi veri e propri, uno per colore
+  g.fillStyle = "#060a0a"; g.fillRect(0, H - 22 * dpr, W, 22 * dpr);
+  const passo = W / N, r = Math.min(5.5 * dpr, passo * .32), y = H - 11 * dpr;
+  for (let i = 0; i < N; i++) {
+    const d = im.data, x = (i + .5) * passo, c = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], a = Math.max(...c);
+    g.fillStyle = "#1c2828"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    if (a < 6) continue;
+    g.fillStyle = `rgba(${c},.35)`; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
+    g.fillStyle = css(c.map(q => q + a * .18)); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  if (!calmo.matches || !giro.fatto) for (const q of viste) if (q.cv.offsetParent) { const t = calmo.matches ? .4 : ora % 3600; q.cv.disegna ? q.cv.disegna(t) : anteprima(q.cv, q.s(), t); }
+  giro.fatto = viste.every(q => q.cv.offsetParent === null || calmo.matches);
+}
+
+/* ---- pagine ---- */
+function tessera(s, desc, w, h, clic, via) {
+  const cv = el("canvas", {width: w, height: h}), b = el("button", {type: "button", onclick: clic}, cv, el("strong", {textContent: s().nome}));
+  if (desc) b.append(el("small", {textContent: desc}));
+  viste.push({cv, s});
+  const t = el("div", {className: "tess"}, b);
+  if (via) { const x = el("button", {type: "button", className: "via", onclick: via}); x.innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg>'; x.setAttribute("aria-label", "Elimina " + s().nome); t.append(x); }
+  return t;
+}
+function costruisci() {
+  $("pronte").append(...PRONTE.map(s => tessera(() => s, s.desc, 128, 32, () => accendi(s))));
+  $("mov").append(...Object.keys(FX).map(k => { const t = tessera(() => ({nome: FX[k][0], effetto: k, colori: S.scena.colori, velocita: 1}), "", 96, 20, () => scegliMov(k)); t.firstChild.title = FX[k][3]; t.dataset.k = k; return t; }));
+  $("rapidi").append(...RAPIDI.map(c => { const b = el("button", {type: "button", onclick: () => { HS = hs(c); metti(c); }}); b.style.background = css(c); b.setAttribute("aria-label", "Colore " + css(c)); return b; }));
+}
+function scegliMov(k) {
+  const d = {effetto: k}; if (S.scena.forza < .3) d.forza = 1;
+  sel = Math.min(sel, Math.max(0, Math.min(FX[k][1], S.scena.colori.length) - 1)); modifica(d, {tieni: true}); tinta(); mostra();
+}
+const usati = () => Math.min(FX[S.scena.effetto][1], S.scena.colori.length);
+
+/* ---- colore: tinta in orizzontale, bianco verso il basso ---- */
+const daHS = ([h, s]) => [0, 1, 2].map(i => { const k = (h * 6 + [5, 3, 1][i]) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); });
+function hs(c) { const M = Math.max(...c), m = Math.min(...c), d = M - m; if (!d) return [HS[0], 0]; const h = M === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : M === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4; return [h / 6, d / M]; }
+function tinta() { HS = hs(S.scena.colori[sel] || S.scena.colori[0]); }
+function metti(c) {
+  const colori = S.scena.colori.map(x => x.slice()); colori[sel] = c;
+  const d = {colori}; if (S.scena.effetto === "arcobaleno") d.effetto = "fissa"; if (S.scena.forza < .3) d.forza = 1;
+  modifica(d, {tieni: true});
+}
+$("campo").onpointerdown = e => { $("campo").setPointerCapture(e.pointerId); tocca(e); };
+$("campo").onpointermove = e => { if (e.buttons) tocca(e); };
+function tocca(e) { const r = $("campo").getBoundingClientRect(), l = (v, a) => Math.max(0, Math.min(1, v / a)); HS = [Math.min(.9999, l(e.clientX - r.left, r.width)), 1 - l(e.clientY - r.top, r.height)]; metti(daHS(HS)); }
+$("campo").onkeydown = e => { const m = {ArrowLeft: [-.01, 0], ArrowRight: [.01, 0], ArrowUp: [0, .04], ArrowDown: [0, -.04]}[e.key]; if (!m) return; e.preventDefault(); HS = [(HS[0] + m[0] + 1) % 1, Math.max(0, Math.min(1, HS[1] + m[1]))]; metti(daHS(HS)); };
+$("togli").onclick = () => { const colori = S.scena.colori.filter((_, i) => i !== sel); sel = Math.max(0, sel - 1); modifica({colori}, {tieni: true}); tinta(); mostra(); };
+
+/* rifà un pezzo di pagina solo se è cambiato, così non perdi il fuoco mentre lo usi */
+function seCambia(k, v, f) { const j = JSON.stringify(v); if (chiavi[k] !== j) { chiavi[k] = j; f(); } }
+function cursore(i, v) { if (document.activeElement !== i || !i.matches(":active")) i.value = v; i.style.setProperty("--p", (i.value - i.min) / (i.max - i.min) * 100 + "%"); }
+const daVel = v => Math.round(Math.log(v / .2) / Math.log(15) * 100), aVel = x => +(.2 * 15 ** (x / 100)).toFixed(3);
+
+function mostra() {
+  const s = S.scena, fx = FX[s.effetto], pr = PRONTE.find(p => p.nome === s.nome), n = S.luci.length, att = S.luci.filter(l => l.attiva).length;
+  $("parete").classList.toggle("on", S.acceso);
+  $("nome").textContent = S.acceso ? s.nome : "Luci spente";
+  $("desc").textContent = S.acceso ? (pr ? pr.desc : `${fx[0]}: ${fx[3].toLowerCase()}`) : `Alla riaccensione riparte ${s.nome}.`;
+  const cs = S.cs2.comanda && S.acceso;
+  if (cs && vivo) { $("nome").textContent = vivo.titolo; $("desc").textContent = vivo.testo; }
+  $("acceso").textContent = S.acceso ? "Spegni le luci" : "Accendi le luci"; $("insegna").setAttribute("aria-label", $("acceso").textContent); $("insegna").title = $("acceso").textContent;
+  $("stato").textContent = n ? (n === 1 ? "1 luce collegata" : `${n} luci collegate`) + (att < n ? `, ${n - att} esclus${n - att === 1 ? "a" : "e"}` : "") + (S.cercando ? ". Cerco le altre…" : "") : S.cercando ? "Cerco le tue luci…" : "Nessuna luce collegata";
+  if (S.avviso) $("stato").textContent += ". C'è un problema: apri Le tue luci";
+  cursore($("lum"), Math.round(S.luminosita * 100)); $("lumV").textContent = $("lum").value + "%";
+  $("velBox").hidden = !fx[2] || cs; cursore($("vel"), daVel(s.velocita)); const v = +$("vel").value; $("velV").textContent = v < 38 ? "lenta" : v < 70 ? "normale" : "veloce";
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina));
+  for (const p of ["scene", "colori", "cs2", "luci"]) $("p-" + p).hidden = p !== pagina;
+
+  seCambia("mie", S.mie, () => { viste = viste.filter(q => !$("mie").contains(q.cv)); $("mieBox").hidden = !S.mie.length;
+    $("mie").replaceChildren(...S.mie.map(m => tessera(() => m, FX[m.effetto][0], 128, 32, () => accendi(m), async () => { S = await api.elimina_mia(m.nome); mostra(); toast(`"${m.nome}" eliminata`); }))); });
+  const segna = (box, elenco) => [...box.children].forEach((t, i) => t.firstChild.setAttribute("aria-pressed", S.acceso && elenco[i].nome === s.nome));
+  segna($("pronte"), S.mie.some(m => m.nome === s.nome) ? PRONTE.map(() => ({})) : PRONTE); segna($("mie"), S.mie);
+  [...$("mov").children].forEach(t => t.firstChild.setAttribute("aria-pressed", t.dataset.k === s.effetto));
+
+  const max = fx[1], u = usati();
+  $("colAiuto").textContent = max === 0 ? "Arcobaleno li usa tutti: scegline uno per tornare a un colore." : max === 1 ? `${fx[0]} usa un colore solo.` : `${fx[0]} ne usa fino a ${max}.`;
+  seCambia("tav", [s.colori, u, max, sel], () => {
+    $("tav").replaceChildren(...s.colori.slice(0, u).map((c, i) => { const b = el("button", {type: "button", onclick: () => { sel = i; tinta(); mostra(); }}); b.style.background = css(c); b.setAttribute("aria-pressed", i === sel); b.setAttribute("aria-label", `Colore ${i + 1}`); return b; }));
+    if (u && u < max) $("tav").append(el("button", {type: "button", className: "piu", textContent: "+", title: "Aggiungi un colore", ariaLabel: "Aggiungi un colore", onclick: () => { const c = daHS([(HS[0] + .33) % 1, 1]), colori = [...s.colori.slice(0, u), c]; sel = u; modifica({colori}, {tieni: true}); tinta(); mostra(); }}));
+  });
+  $("tav").hidden = !u; $("togli").hidden = u < 2;
+  $("punto").style.cssText = `left:${HS[0] * 100}%;top:${(1 - HS[1]) * 100}%;background:${css(daHS(HS))}`;
+
+  if (pagina === "cs2") {
+    const c = S.cs2, [t, p] = c.errore ? ["CS2 non è collegato", c.errore]
+      : !c.trovato ? ["CS2 non trovato", "Installa Counter-Strike 2 da Steam su questo PC, poi premi Collega CS2. Intanto puoi provare gli effetti qui sotto."]
+      : !c.collegato ? ["Collega CS2 a DOKU", "Si fa una volta sola. DOKU aggiunge un piccolo file nella cartella di CS2, con la funzione ufficiale di Valve: il gioco non viene modificato."]
+      : c.in_partita ? ["Sei in partita", c.attivo ? "Le luci seguono il gioco. A fine partita torna la tua scena." : "Accendi \"Le luci seguono CS2\" per far reagire le luci."]
+      : c.riceve ? ["CS2 è collegato", "Entra in una partita: le luci partono da sole."]
+      : ["Tutto pronto", "Apri CS2 ed entra in partita: le luci partono da sole. Se il gioco era già aperto, riavvialo."];
+    $("csT").textContent = t; $("csP").textContent = p; $("csCollega").hidden = c.collegato; $("csScollega").hidden = !c.collegato;
+    $("csFinta").textContent = c.finta ? "Ferma la partita finta" : "Prova una partita finta";
+    $("csAttivo").checked = c.attivo; $("csMorbido").checked = c.morbido;
+  }
+  if (pagina === "luci") {
+    seCambia("avvisi", [S.avviso, S.disturbi], () => { $("avvisi").replaceChildren();
+      if (S.avviso) $("avvisi").append(el("div", {className: "avviso"}, el("p", {textContent: S.avviso})));
+      if (S.disturbi.length) $("avvisi").append(el("div", {className: "avviso"}, el("p", {textContent: `${S.disturbi.join(", ")}: ${S.disturbi.length > 1 ? "se restano aperti possono" : "se resta aperto può"} riprendersi i colori delle luci.`}),
+        el("button", {type: "button", className: "sec", textContent: "Scegli cosa chiudere", onclick: apriProgrammi}))); });
+    seCambia("lista", [S.luci.map(l => [l.id, l.led, l.prese]), S.cercando && !n], () => $("lista").replaceChildren(...(n ? S.luci.map(rigaLuce) : [S.cercando
+      ? el("div", {className: "vuoto"}, el("h2", {textContent: "Cerco le tue luci"}), el("p", {textContent: "La prima volta può volerci mezzo minuto."}))
+      : (() => { const d = el("div", {className: "vuoto"}, el("h2", {textContent: "Nessuna luce trovata"})), ul = el("ul"); ul.append(el("li", {textContent: "Luci del PC: chiudi i programmi delle marche (iCUE, Synapse, CAM…) e premi Cerca di nuovo."}), el("li", {textContent: "Govee: nell'app Govee Home apri la luce, poi Impostazioni, e accendi Controllo LAN."}), el("li", {textContent: "RAM e alcune schede madri: premi Attiva anche la RAM e poi Sì quando Windows chiede il permesso."})); d.append(ul); return d; })()])));
+    S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r && r.agg) r.agg(l); });
+    $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.admin; $("permesso").disabled = S.cercando;
+    $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
+    $("chiusura").checked = S.alla_chiusura === "spegni";
+  }
+}
+function rigaLuce(l) {
+  const id = l.id, trova = () => S.luci.find(x => x.id === id), imposta = d => { Object.assign(trova(), d); manda("regola", id, d); mostra(); };
+  const lum = el("input", {type: "range", min: 5, max: 100, oninput: e => imposta({luminosita: e.target.value / 100})}), b = el("b");
+  const sw = (t, k) => { const i = el("input", {type: "checkbox", onchange: e => imposta({[k]: e.target.checked})}); return [i, el("label", {className: "sw"}, i, t)]; };
+  const [att, attL] = sw("Attiva", "attiva"), [inv, invL] = sw("Inverti verso", "inverti");
+  const r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: l.nome}), el("small", {textContent: `${l.tipo === "PC" ? "Collegata al PC" : "Wi-Fi"}, ${l.led} ${l.led === 1 ? "punto luce" : "punti luce"}`})),
+    el("label", {className: "curs"}, el("span", {}, "Luminosità ", b), lum), el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(id); toast(`Guarda quale luce lampeggia: è ${l.nome}`); }}), invL, attL);
+  if (l.prese.length) r.append(el("div", {className: "prese"}, el("p", {textContent: "Prese per strisce e ventole. Scrivi quanti LED hai collegato a ognuna; se non lo sai prova 60, e lascia 0 dove non c'è niente."}),
+    ...l.prese.map(p => { const i = el("input", {type: "number", min: 0, max: p.max, value: p.led});
+      const f = el("form", {}, el("label", {}, p.nome, i), el("button", {className: "sec", textContent: "Applica"}));
+      f.onsubmit = async e => { e.preventDefault(); const b = f.lastChild; b.disabled = true; S = await api.presa(id, p.i, +i.value || 0); b.disabled = false; mostra(); toast(`${p.nome}: ${i.value || 0} LED`); }; return f; })));
+  r.agg = x => { cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; inv.checked = x.inverti; r.classList.toggle("spenta", !x.attiva); };
+  return r;
+}
+
+/* ---- CS2: finché comanda lui, i colori della striscia arrivano dal motore ---- */
+let vivo = null;
+async function gioco() {
+  for (;;) {
+    if (S.cs2.comanda && !document.hidden) {
+      const v = await api.cs2_vivo().catch(() => null);
+      if (v) { const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || !v.comanda; vivo = v; S.cs2.comanda = v.comanda; if (!v.comanda) S.cs2.finta = false; if (cambia) mostra(); }
+      await new Promise(r => setTimeout(r, 33));
+    } else { vivo = null; await new Promise(r => setTimeout(r, 120)); }
+  }
+}
+function effettiCs(elenco) {
+  $("csEff").append(...elenco.map(x => {
+    const cv = el("canvas", {width: 128, height: 24}), d = Uint8Array.from(atob(x.dati), c => c.charCodeAt(0)), giri = d.length / (x.led * 3);
+    cv.disegna = t => {           // gli stessi fotogrammi delle luci, con mezzo secondo di pausa tra un giro e l'altro
+      const f = Math.min(giri - 1, Math.floor(t * x.fps) % (giri + 7)) * x.led * 3, g = cv.getContext("2d"), l = cv.width / x.led;
+      g.globalAlpha = 1; g.clearRect(0, 0, 128, 24);
+      for (let i = 0; i < x.led; i++) { g.fillStyle = `rgb(${d[f + i * 3]},${d[f + i * 3 + 1]},${d[f + i * 3 + 2]})`; g.globalAlpha = .6; g.fillRect(i * l, 0, l, 24); g.globalAlpha = 1; g.fillRect(i * l, 19, l, 5); }
+      const v = g.createLinearGradient(0, 0, 0, 19); v.addColorStop(0, "#131c1ce6"); v.addColorStop(1, "#131c1c00"); g.fillStyle = v; g.fillRect(0, 0, 128, 19);
+    };
+    viste.push({cv});
+    return el("div", {className: "tess"}, el("button", {type: "button", onclick: () => { api.cs2_prova(x.id); S.acceso = S.cs2.comanda = true; mostra(); }}, cv, el("strong", {textContent: x.nome}), el("small", {textContent: x.testo, title: x.testo})));
+  }));
+}
+
+/* ---- comandi ---- */
+$("csCollega").onclick = async () => { S = await api.cs2_collega(true); mostra(); if (S.cs2.collegato) toast("CS2 collegato. Se il gioco è aperto, riavvialo"); };
+$("csScollega").onclick = async () => { S = await api.cs2_collega(false); mostra(); toast("CS2 scollegato"); };
+$("csFinta").onclick = () => { const si = !S.cs2.finta; api.cs2_finta(si); S.cs2.finta = si; if (si) S.acceso = S.cs2.comanda = true; mostra(); };
+for (const [id, k] of [["csAttivo", "attivo"], ["csMorbido", "morbido"]]) $(id).onchange = e => { S.cs2[k] = e.target.checked; manda("cs2_imposta", k, e.target.checked); mostra(); };
+$("intro").onchange = e => { S.entrata = e.target.checked; api.entrata(S.entrata); };
+$("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
+$("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").textContent = "Aggiorno…"; api.aggiorna_ora(); };
+async function versione() {
+  const v = await api.versione();
+  $("aggOra").hidden = !v.pronta;
+  $("aggV").textContent = (v.questa ? `Versione ${v.questa}` : "Versione di prova") + (v.pronta ? `. La ${v.pronta} è pronta: si installa quando chiudi DOKU.` : "");
+}
+$("rivedi").onclick = () => entrata();
+$("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);
+$("lum").oninput = e => { S.luminosita = e.target.value / 100; manda("luminosita", S.luminosita); mostra(); };
+$("vel").oninput = e => accendi({...S.scena, velocita: aVel(+e.target.value)}, {tieni: true});
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); });
+document.querySelector("nav").onkeydown = e => { const t = [...document.querySelectorAll("nav button")], i = t.indexOf(document.activeElement), d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d && i >= 0) { const b = t[(i + d + t.length) % t.length]; b.focus(); b.click(); } };
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => api.finestra(b.dataset.f));
+$("sincro").onclick = async () => {
+  const b = $("sincro"); b.disabled = true; b.textContent = "Sincronizzo…";
+  try { S = await api.sincronizza(); mostra(); const p = await api.programmi();
+    toast(!S.luci.length ? "Nessuna luce ancora: la sto cercando" : p.length ? `Sincronizzate, ma ${p.map(x => x.nome).join(", ")} ${p.length > 1 ? "possono" : "può"} riprendersi i colori` : `Sincronizzate: ${S.luci.length === 1 ? "1 luce" : S.luci.length + " luci"}`);
+  } finally { b.disabled = false; b.textContent = "Sincronizza le luci"; }
+};
+const scelti = () => [...$("prElenco").querySelectorAll("input:checked")].map(i => i.value);
+const contaScelti = () => { const n = scelti().length; $("prSi").disabled = !n; $("prSi").textContent = n === 1 ? "Chiudi 1 programma" : `Chiudi ${n} programmi`; };
+async function apriProgrammi() {
+  $("libera").disabled = true;
+  let p; try { p = await api.programmi(); } finally { $("libera").disabled = false; }
+  if (!p.length) return toast("Nessun altro programma sta controllando i LED");
+  $("prElenco").replaceChildren(...p.map(x => { const t = el("span", {}, x.nome); if (x.nota) t.append(el("small", {textContent: x.nota}));
+    return el("label", {}, el("input", {type: "checkbox", value: x.nome, checked: true}), t); }));
+  contaScelti(); $("prog").showModal();
+}
+$("libera").onclick = apriProgrammi; $("prElenco").onchange = contaScelti; $("prNo").onclick = () => $("prog").close();
+$("prSi").onclick = async () => {
+  const b = $("prSi"), nomi = scelti(); b.disabled = $("prNo").disabled = true; b.textContent = "Chiudo…";
+  try { const r = await api.chiudi_programmi(nomi); S = r.stato; mostra(); $("prog").close();
+    toast(r.rimasti.length ? `Ancora aperti: ${r.rimasti.join(", ")}. Riprova e dai il permesso a Windows` : "Chiusi: ora comanda DOKU");
+  } finally { $("prNo").disabled = false; contaScelti(); }
+};
+$("cerca").onclick = () => { S.cercando = true; api.cerca(false); mostra(); };
+$("permesso").onclick = () => { S.cercando = true; api.cerca(true); toast("Windows chiede il permesso: scegli Sì"); mostra(); };
+$("chiusura").onchange = e => { S.alla_chiusura = e.target.checked ? "spegni" : "lascia"; api.alla_chiusura(S.alla_chiusura); };
+$("salva").onsubmit = async e => {
+  e.preventDefault(); const nome = $("nuovo").value.trim();
+  if (!nome) { $("nuovo").focus(); return toast("Scrivi un nome per la scena"); }
+  S = await api.salva_mia({...S.scena, nome}); $("nuovo").value = ""; mostra(); toast(`"${nome}" salvata: la trovi in Scene`);
+};
+
+/* ---- entrata: una goccia di veleno cade, traccia l'insegna, la riempie e la accende ----
+   disegna(t) dipende solo dal tempo: 0 goccia, .5 impatto, 1.5 si riempie, 2.3 si accende, 2.75 va al suo posto, 3.4 fine */
+function entrata() {
+  if ($("entrata")) return;
+  const cv = el("canvas", {id: "entrata"}), g = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  document.body.classList.add("attesa", "volo"); document.body.append(cv);
+  const d = $("insegna").querySelector("path").getAttribute("d"), segno = new Path2D(d);
+  const tratti = d.split(/(?=M)/).map(x => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", x); return {p: new Path2D(x), l: p.getTotalLength()}; });
+  const {sin, cos, min, max, PI, exp} = Math, l = (t, a, b) => max(0, min(1, (t - a) / (b - a))), liscio = x => x * x * (3 - 2 * x), esce = x => 1 - (1 - x) ** 3;
+  const caso = i => { const h = sin(i * 12.9898) * 43758.5453; return h - Math.floor(h); };
+  function disegna(t) {
+    const W = innerWidth, H = innerHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    const via = liscio(l(t, 2.75, 3.35)), acc = t < 2.3 ? 0 : t < 2.36 ? .7 : t < 2.46 ? .25 : 1;    // si accende con un solo tremolio
+    g.globalAlpha = 1 - l(t, 2.85, 3.3); g.fillStyle = "#0c1212"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    // l'insegna: grande al centro, poi nel punto esatto dell'interfaccia (viewBox 60 40 880 920 dentro al pulsante)
+    const r = $("insegna").getBoundingClientRect(), k1 = min(r.width / 880, r.height / 920), k0 = min(W, H) * .58 / 920;
+    const k = k0 + (k1 - k0) * via, cx = W / 2 + (r.left + r.width / 2 - W / 2) * via, cy = H * .47 + (r.top + r.height / 2 - H * .47) * via;
+    // l'alone sul muro e l'onda d'urto quando si accende
+    const alone = (acc * .5 + .25 * l(t, 1.5, 2.3)) * (1 - via);
+    if (alone > .01) { const a = g.createRadialGradient(cx, cy, 0, cx, cy, max(W, H) * .6); a.addColorStop(0, `rgba(255,20,40,${alone * .55})`); a.addColorStop(1, "rgba(255,20,40,0)"); g.fillStyle = a; g.fillRect(0, 0, W, H); }
+    const u = l(t, 2.46, 3.2);
+    if (u > 0 && u < 1) { g.strokeStyle = `rgba(255,60,75,${(1 - u) ** 2 * .8})`; g.lineWidth = 2 + 26 * (1 - u); g.beginPath(); g.arc(W / 2, H * .47, esce(u) * max(W, H) * .7, 0, 7); g.stroke(); }
+    // la striscia di diodi si accende dal centro verso i lati, dove poi c'è quella vera
+    const sy = $("parete").getBoundingClientRect().bottom - 11, passo = W / N, luce = l(t, 2.8, 3.15), sv = 1 - l(t, 3.2, 3.4);
+    if (luce > 0) for (let i = 0; i < N; i++) { const q = l(luce * 1.2 - Math.abs(i - N / 2 + .5) / (N / 2), 0, .2) * sv; if (q <= 0) continue; const x = (i + .5) * passo;
+      g.fillStyle = `rgba(255,20,40,${q * .35})`; g.beginPath(); g.arc(x, sy, 10, 0, 7); g.fill(); g.fillStyle = `rgba(255,70,85,${q})`; g.beginPath(); g.arc(x, sy, min(5.5, passo * .32), 0, 7); g.fill(); }
+    // la goccia
+    const iy = H * .47;
+    if (t < .5) { const q = l(t, .05, .5) ** 2, y = -30 + (iy + 30) * q, a = 8, b = 10 + 34 * q; g.fillStyle = "#ff1428"; g.shadowColor = "#ff1428"; g.shadowBlur = 26 * dpr;
+      g.beginPath(); g.moveTo(cx, y - b); g.bezierCurveTo(cx + 2, y - b * .4, cx + a, y - a, cx + a, y); g.arc(cx, y, a, 0, PI); g.bezierCurveTo(cx - a, y - a, cx - 2, y - b * .4, cx, y - b); g.fill(); g.shadowBlur = 0; }
+    // impatto: anelli schiacciati e schizzi
+    const m = t - .5;
+    if (m > 0 && m < 1.1) {
+      for (let j = 0; j < 3; j++) { const q = l(m, j * .1, j * .1 + .75); if (q <= 0 || q >= 1) continue; g.strokeStyle = `rgba(255,30,50,${(1 - q) * .8})`; g.lineWidth = 3 * (1 - q) + .5; g.beginPath(); g.ellipse(cx, iy, esce(q) * (150 + j * 70), esce(q) * (46 + j * 22), 0, 0, 7); g.stroke(); }
+      for (let i = 0; i < 26; i++) { const an = PI + caso(i) * PI, v = 160 + 380 * caso(i + 50), x = cx + cos(an) * v * m, y = iy + sin(an) * v * m + 620 * m * m, q = 1 - m / (.5 + .5 * caso(i + 99)); if (q <= 0) continue; g.fillStyle = `rgba(255,40,58,${q})`; g.beginPath(); g.arc(x, y, 1 + 3 * caso(i + 20) * q, 0, 7); g.fill(); }
+    }
+    // il segno: prima il contorno, poi il liquido che sale, poi la luce piena
+    if (m > 0) {
+      g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-500, -500); g.lineJoin = "round";
+      const riga = liscio(l(t, .5, 1.6));
+      g.shadowColor = "#ff1428"; g.shadowBlur = 14 * dpr; g.strokeStyle = "#ff5564"; g.lineWidth = 5 + 3 * (1 - acc);
+      for (const x of tratti) { g.setLineDash([x.l * riga, x.l]); g.stroke(x.p); }
+      g.setLineDash([]);
+      const pieno = liscio(l(t, 1.4, 2.25));
+      if (pieno > 0) {
+        g.save(); g.clip(segno, "evenodd"); const y = 960 - 940 * pieno, o = 16 * (1 - l(t, 2.1, 2.4));
+        g.beginPath(); g.moveTo(0, 1000); for (let x = 0; x <= 1000; x += 25) g.lineTo(x, y + o * sin(x / 70 + t * 9) + o * .5 * sin(x / 31 - t * 13)); g.lineTo(1000, 1000); g.closePath();
+        g.shadowBlur = 0; g.fillStyle = "#b30d1f"; g.fill(); g.restore();
+      }
+      if (acc) { g.globalAlpha = acc; g.shadowBlur = (60 - 34 * via) * dpr; g.fillStyle = "#ff2a3e"; g.fill(segno, "evenodd"); g.fill(segno, "evenodd"); }
+      g.restore();
+    }
+  }
+  entrata.disegna = disegna;                       // per provarla fotogramma per fotogramma
+  let da = null, salto = 0, finita = false;
+  const salta = () => { if (da !== null && performance.now() - da + salto < 2700) salto = 2750 - (performance.now() - da); };
+  const fine = () => { finita = true; document.body.classList.remove("attesa", "volo"); cv.remove(); removeEventListener("keydown", salta); };
+  cv.onpointerdown = salta; addEventListener("keydown", salta);
+  (function passo(ms) {
+    if (finita || entrata.ferma) return;
+    da ??= ms; const t = (ms - da + salto) / 1000;
+    if (t >= 2.95) document.body.classList.remove("attesa");
+    if (t >= 3.4) return fine();
+    disegna(t); requestAnimationFrame(passo);
+  })(performance.now());
+  setTimeout(() => finita || entrata.ferma || fine(), 6000);      // se la finestra è nascosta l'animazione si ferma: non deve coprire tutto
+}
+
+async function parti() {
+  api = window.pywebview.api;
+  S = await api.stato(); tinta(); costruisci(); mostra(); requestAnimationFrame(giro); gioco();
+  if (S.entrata && !calmo.matches) entrata(); else document.body.classList.remove("attesa");
+  effettiCs(await api.cs2_effetti());
+  versione(); setInterval(versione, 15000);
+  setInterval(async () => { if (document.hidden || inAttesa()) return; const n = await api.stato(); if (!inAttesa()) { S = n; mostra(); } }, 1000);
+}
+if (window.pywebview && window.pywebview.api) parti();
+else addEventListener("pywebviewready", parti);
+</script>
+</body>
+</html>

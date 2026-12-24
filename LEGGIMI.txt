@@ -1,0 +1,46 @@
+DOKU: scene, colori e CS2 per le tue luci
+=========================================
+
+PER INIZIARE
+1. Estrai tutta la cartella: tasto destro su DOKU.zip, "Estrai tutto".
+   Non aprire DOKU da dentro lo zip: non partirebbe.
+2. Apri DOKU.exe.
+   - Se Windows dice "PC protetto da Windows": "Ulteriori informazioni", poi "Esegui comunque".
+     Succede perché il programma non ha una firma a pagamento.
+   - Se chiede l'accesso alla rete: "Consenti". Serve per le luci Wi-Fi.
+   - Se dice "Accesso negato", l'antivirus sta ancora controllando i file: aspetta un minuto e riprova.
+3. Aspetta la ricerca delle luci: di solito 10-20 secondi, a volte fino a 40.
+4. Scegli una scena. Cliccando il logo accendi e spegni tutto.
+
+SE MANCA QUALCHE LUCE (scheda "Le tue luci")
+- Programmi delle marche (iCUE, Synapse, CAM, Armoury Crate...): si riprendono i colori.
+  Premi "Chiudi gli altri programmi LED" e scegli quali chiudere. Attenzione: alcuni gestiscono anche
+  ventole, macro o audio. Tornano quando li riapri o al prossimo avvio del PC.
+- Colori diversi o luci ferme: premi "Sincronizza le luci".
+- Strisce e ventole collegate alla scheda madre: scrivi quanti LED hanno, poi "Applica".
+  Se non lo sai prova 60.
+- RAM: installa PawnIO (gratuito) da https://pawnio.eu, poi premi "Attiva anche la RAM"
+  e scegli "Sì" quando Windows chiede il permesso.
+- Govee: nell'app Govee Home apri la luce, vai nelle sue impostazioni e accendi "Controllo LAN".
+- Philips Hue, Tuya/Smart Life, WLED e strisce Bluetooth: per ora non sono supportate.
+  Dì ad Andrea marca, modello e app che usi.
+
+COUNTER-STRIKE 2 (scheda "CS2")
+Premi "Collega CS2" una volta sola, poi riavvia il gioco. Le luci partono da sole in partita.
+DOKU usa il Game State Integration, la funzione ufficiale di Valve: non modifica il gioco.
+
+LAMPI
+Alcuni effetti fanno lampi di luce (flash, bomba, temporale). Se ti danno fastidio, nella scheda CS2
+accendi "Attenua flash e lampi". Se in casa c'è chi soffre di epilessia fotosensibile, evitali.
+
+AGGIORNAMENTI
+DOKU si aggiorna da solo: scarica la versione nuova da GitHub (github.com/therealandryx/DOKU) e la installa
+quando lo chiudi. Per farlo subito premi "Aggiorna DOKU", quando compare. Si spengono in "Le tue luci".
+
+PER TOGLIERLO
+In CS2 premi "Scollega CS2", chiudi DOKU e cancella la sua cartella.
+Le impostazioni stanno in %LOCALAPPDATA%\DOKU: puoi cancellare anche quella.
+
+LICENZE
+DOKU usa OpenRGB 1.0 (licenza GNU GPL 2, testo in licenze\OpenRGB-GPL2.txt), distribuito senza modifiche.
+Codice sorgente: https://codeberg.org/OpenRGB/OpenRGB/commit/81bbe18a84c2e507006f19dd252e397e40a56bfe
