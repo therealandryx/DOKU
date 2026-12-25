@@ -22,6 +22,7 @@ import govee
 import bolt
 import msi
 import musica
+import posta
 import schermo
 import permesso as perm
 import programmi
@@ -43,7 +44,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "guida": False, "msi": None, "mouse": {}, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
@@ -194,6 +195,8 @@ class Motore:
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
         self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film", QUI / "info" / "doku_info.jar")
+        self.imp["posta"] = posta.pulisci(self.imp["posta"])      # il codice dei messaggi: non esce mai da stato()
+        self.posta = posta.Posta(self.imp["posta"]["codice"], self.schermo.messaggio, lambda: self.schermo.trovato, self._posta_vista, PACCO)
         g = self.imp["gta"] if isinstance(self.imp["gta"], dict) else {}
         self.imp["gta"] = {"attivo": g.get("attivo") is True, "morbido": g.get("morbido") is True, "dove": g["dove"] if g.get("dove") in range(-1, 9) else -1}
         nuovo = not self.imp["cs2"]["token"]
@@ -227,6 +230,12 @@ class Motore:
         self.cerca()
 
     # ---------- impostazioni ----------
+    def _posta_vista(self):
+        """È arrivato il primo messaggio: da adesso la finestra ha il pulsante per spegnerli."""
+        if not self.imp["posta"]["vista"]:
+            self.imp["posta"]["vista"] = True
+            self.salva()
+
     def salva(self):
         """Scrive su disco poco dopo l'ultima modifica, non a ogni passo di un cursore."""
         with self.lock:
@@ -807,6 +816,7 @@ class Motore:
             self.segui.fermare()                         # il mouse torna alla luce che ha salvata
         self.vivo = False
         self.giro.join(1)
+        self.posta.ferma()
         self.schermo.chiudi()
         if self.imp["alla_chiusura"] == "spegni":        # le lentissime potrebbero non aver ancora ricevuto il nero
             for l in self.luci():
@@ -834,7 +844,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "mappa": i["mappa"]["attiva"], "aggiorna": i["aggiorna"], "gioco": self.gioca(), "gta": self.gta.stato(), "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
+                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "posta": {**self.posta.stato(), "vista": i["posta"]["vista"]}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti", "punti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}

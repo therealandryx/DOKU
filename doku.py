@@ -18,6 +18,7 @@ import mappa
 import msi
 import musica
 import permesso
+import posta
 import ram
 import tuya
 from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
@@ -43,7 +44,7 @@ class Api:
         return self._agg.cerca()
 
     def rapporto(self):
-        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe(),
+        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, [*self._m.schermo.righe(), *([self._m.posta.riga()] if self._m.imp["posta"]["vista"] else [])],
                                   [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"], [self._m.gta.riga()]))
         if ok:
             ram.apri_discord()
@@ -319,6 +320,21 @@ class Api:
     def schermo_giri(self):
         s = self._m.schermo
         return s.giri.stato(s.imp)
+
+    # ---------- messaggi da andryx ----------
+    def posta_accendi(self, si):
+        """Accende o spegne i messaggi. Spegnere butta via il codice: chi l'aveva non può più mandarne."""
+        p = self._m.imp["posta"]
+        p.update(attiva=bool(si), codice=posta.codice_nuovo() if si else "")
+        self._m.posta.cambia(p["codice"])
+        self._m.salva()
+
+    def posta_copia(self):
+        """Il codice va negli appunti e si apre Discord. La pagina non lo vede mai."""
+        ok = bool(self._m.imp["posta"]["codice"]) and ram.copia(self._m.imp["posta"]["codice"])
+        if ok:
+            ram.apri_discord()
+        return ok
 
     def schermo_giri_attiva(self):
         """Chiede il permesso, poi mette i giri nelle scritte rimaste vuote. Restituisce "" o cosa non è andato."""

@@ -30,9 +30,10 @@ NEON = "scena"                                           # lo sfondo DOKU al neo
 FABBRICA = [f"RYUO_IV_HW_Info_0{i}.mp4" for i in range(1, 6)]
 SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization", *giri.VOCI)
 BASE = {"attivo": False, "sfondo": NEON, "neon": True, "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
-        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1}
+        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1, "nomi": [""] * 7}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
 NEONI = re.compile(r"doku_neon[0-9a-f]{10}\.mp4")
+POSTA = re.compile(r"doku_posta[0-9a-f]{8}\.mp4")           # i messaggi di Andrea: restano sul dissipatore solo mentre si vedono
 FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
 INFO = re.compile(r"doku_info_[0-9a-f]{6}\.jar")             # il programmino che scrive le info, in info/
 TEMP = "/data/local/tmp/"
@@ -52,6 +53,7 @@ def pulisci(s):
     return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "neon": True, "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
             "sfondo": s["sfondo"] if s["sfondo"] in (NEON, *FABBRICA) or s["sfondo"] in [m["file"] for m in miei] else NEON,
             **{k: s[k] if type(s[k]) is int and -1 <= s[k] < 7 else -1 for k in ("pompa", "ventole")},
+            "nomi": [str(x or "")[:24].strip() for x in (s["nomi"] if isinstance(s["nomi"], list) else [])[:7] + [""] * 7][:7],
             "titoli": colore("titoli"), "valori": colore("valori"), "luce": max(5, min(100, int(s["luce"]))) if isinstance(s["luce"], (int, float)) else 85,
             "fuso": s["fuso"] if re.fullmatch(r"[A-Za-z_+\-0-9/]{1,40}", str(s["fuso"])) else BASE["fuso"]}
 
@@ -229,7 +231,7 @@ class Adb:
         return b[i:]
 
     def metti(self, nome, dati):
-        assert any(x.fullmatch(nome) for x in (MIO, FILM, INFO, NEONI))
+        assert any(x.fullmatch(nome) for x in (MIO, FILM, INFO, NEONI, POSTA))
         with self._schermo() as s:
             s.settimeout(60)
             self._chiedi(s, "sync:")
@@ -244,7 +246,7 @@ class Adb:
                 raise OSError("copia: " + self._tanti(s, n).decode("utf-8", "replace")[:100])
 
     def togli(self, nome):
-        assert any(x.fullmatch(nome) for x in (MIO, FILM, NEONI))
+        assert any(x.fullmatch(nome) for x in (MIO, FILM, NEONI, POSTA))
         self.esegui(f"rm -f {CARTELLA}{nome}")
 
     def ci_sono(self):
@@ -388,6 +390,7 @@ class Schermo:
             self._neon = {}
         self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
         self._neon_vuole = ("", 0.0)
+        self._visita, self._posta = None, threading.Lock()     # il messaggio in vista adesso; uno alla volta
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
         atexit.register(self.chiudi)                     # chiudere la libreria USB mentre il filo cerca fa cadere il programma
@@ -442,6 +445,52 @@ class Schermo:
             self.imp["miei"].append({"file": file, "nome": str(nome)[:40] or "Il tuo sfondo", "pulito": bool(pulito)})
         self.imposta({"sfondo": file, "attivo": True})
         return ""
+
+    def messaggio(self, video, secondi=10):
+        """Fa vedere un video per qualche secondo sopra a tutto, partita compresa, poi torna quello di prima.
+        Restituisce "mostrato", "spento" (lo schermo non lo comanda DOKU) o "errore"."""
+        if video[4:8] != b"ftyp":
+            return "errore"
+        with self._posta:
+            if not self.collegato:
+                return "spento"
+            nome = f"doku_posta{uuid.uuid4().hex[:8]}.mp4"
+            v = {"file": nome, "secondi": secondi, "fine": 0.0, "esito": "errore", "finito": threading.Event()}
+            try:
+                self.adb.metti(nome, video)
+                self._visita = v
+                self._sveglia.set()
+                v["finito"].wait(secondi + 15)
+            except (OSError, subprocess.SubprocessError) as e:
+                self.errore = str(e)[:120]
+            self._visita = None
+            try:
+                self.adb.togli(nome)
+            except (OSError, subprocess.SubprocessError):
+                pass                                     # ci riprova _togli_orfani al prossimo collegamento
+            return v["esito"]
+
+    def _giro_visita(self):
+        """Vero finché si vede un messaggio."""
+        v, ora = self._visita, time.monotonic()
+        if v is None or v["finito"].is_set():
+            return False
+        if self.info.va:                                 # via le info della partita, se no restano sopra
+            self.info.mostra([()] * 6)
+        if not v["fine"]:
+            t = self._tutto()
+            t["waterBlockScreen"]["id"].update({"sysinfoDisplay": [""] * 6, "media": [v["file"]]})
+            self._manda("config", t)
+            v["fine"] = ora + 1.6 + v["secondi"]         # un secondo e mezzo se ne va per cambiare video
+        elif ora >= v["fine"]:
+            if self._cs is not None:                     # in partita: rimette l'animazione del momento
+                self._cs = {"file": None, "testi": None, "quando": 0.0}
+            else:
+                self._fai.add("tutto")
+            v["esito"] = "mostrato"
+            v["finito"].set()
+            return False
+        return True
 
     def elimina(self, file):
         if file not in [m["file"] for m in self.imp["miei"]]:
@@ -650,16 +699,18 @@ class Schermo:
                 self.errore = str(e)[:120]
 
     def _togli_orfani(self):
-        """Disegni di CS2 lasciati dalle versioni 13, 14 e 15."""
+        """Disegni di CS2 lasciati dalle versioni 13, 14 e 15, e messaggi rimasti a metà."""
         try:
             for f in self.adb.ci_sono():
-                if MIO.fullmatch(f) and f.endswith(".jpg") and f not in [m["file"] for m in self.imp["miei"]]:
+                if POSTA.fullmatch(f) or MIO.fullmatch(f) and f.endswith(".jpg") and f not in [m["file"] for m in self.imp["miei"]]:
                     self.adb.togli(f)
         except (OSError, subprocess.SubprocessError):
             pass
 
     def _chiudi(self, saluta):
         self._cs = None
+        if self._visita:                                 # interrotto a metà: resta "errore"
+            self._visita["finito"].set()
         self.info.ferma()
         h, self.collegato = self.h, False
         if h:
@@ -702,11 +753,15 @@ class Schermo:
                     if rpm.keys() != self._rpm.keys():
                         self._fai.add("scritte")
                     self._rpm = rpm
-                gioca = bool(self.h) and self._giro_cs2()
+                visita = bool(self.h) and self._giro_visita()
+                gioca = bool(self.h) and not visita and self._giro_cs2()
                 if self.h:
                     with self.lock:
                         fai, self._fai = self._fai, set()
-                    if gioca:                            # lo schermo è della partita: le scelte valgono dopo
+                    if visita:                           # le scelte valgono quando il messaggio finisce
+                        self._fai |= fai
+                        fai = set()
+                    elif gioca:                            # lo schermo è della partita: le scelte valgono dopo
                         if "luce" in fai:
                             self._manda("brightness", {"value": self.imp["luce"]})
                     elif "tutto" in fai:                 # rifà partire lo sfondo: solo quando cambia
@@ -727,7 +782,7 @@ class Schermo:
                 self._chiudi(False)
             # al massimo 5 giri al secondo: lo schermo risponde a circa 8 messaggi al secondo
             time.sleep(0.2)
-            self._sveglia.wait(0.2 if self._cs is not None else 0.8 if self.h else 1)
+            self._sveglia.wait(0.2 if self._cs is not None or self._visita else 0.8 if self.h else 1)
             self._sveglia.clear()
             if self.h is None and self.imp["attivo"] and self.trovato and not self.errore:
                 cerca = 0.0

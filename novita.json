@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Tutte le ventole, con un nome",
+    "voci": [
+      "Nella sezione Schermo, sotto Giri del dissipatore, vedi i giri di ogni presa della scheda madre, non solo pompa e ventole.",
+      "Scrivi un nome accanto a ogni presa, per esempio Frontale o Retro. Se una ventola con un nome si ferma, lo vedi subito.",
+      "Se le ventole sono su un hub, alla scheda madre arrivano i giri di una sola: per leggerle una per una vanno collegate a prese diverse."
+    ]
+  },
+  {
     "titolo": "GTA VI, la Mappa e i DPI del mouse",
     "voci": [
       "Nuova sezione GTA VI: le luci seguono stelle, vita, focus e uccisioni. Premi Segui GTA VI, oppure Prova effetti per vederli tutti subito.",

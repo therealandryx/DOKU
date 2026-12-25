@@ -158,6 +158,12 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .giri dl[hidden]{display:none}
 .giri dt{font-size:14px;color:var(--tenue)}
 .giri dd{margin:0;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tutte{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 28px}
+.tutte[hidden]{display:none}
+.tutte label{display:flex;align-items:center;gap:12px;font-size:14px}
+.tutte input{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--bordo);background:var(--piano);user-select:text}
+.tutte b{min-width:78px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tutte .ferma b{color:var(--tenue);font-weight:400}
 .giri details{flex:1 1 100%;font-size:14px;color:var(--tenue)}
 .giri summary{cursor:pointer;width:max-content}
 .giri details .posti{margin-top:10px;max-width:560px}
@@ -409,7 +415,13 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
       <div><h2>Giri del dissipatore</h2><p id="giT"></p></div>
       <dl id="giN" hidden><div><dt>Pompa</dt><dd id="giP"></dd></div><div><dt>Ventole</dt><dd id="giV"></dd></div></dl>
       <button class="sec" id="giSi">Leggi i giri</button>
+      <div class="tutte" id="giTutte" hidden></div>
       <details id="giD" hidden><summary>Numeri sbagliati?</summary><div class="posti"><label>Presa della pompa<select id="giSP"></select></label><label>Presa delle ventole<select id="giSV"></select></label></div></details>
+    </div>
+    <div class="giri" id="po" hidden>
+      <div><h2>Messaggi da andryx</h2><p id="poT"></p></div>
+      <button class="sec" id="poCopia" hidden>Copia il codice</button>
+      <button class="sec" id="poSi"></button>
     </div>
     <div class="titolo"><h2>Sfondo</h2><p>Foto, GIF o video. Riempiono tutto lo schermo; dei video uso i primi 30 secondi.</p></div>
     <div class="griglia" id="scSfondi"></div>
@@ -685,7 +697,7 @@ function mostra() {
   $("punto").style.cssText = `left:${HS[0] * 100}%;top:${(1 - HS[1]) * 100}%;background:${css(daHS(HS))}`;
 
   $("tabSchermo").hidden = !S.schermo.trovato && pagina !== "schermo";
-  if (pagina === "schermo") mostraSchermo();
+  if (pagina === "schermo") { mostraSchermo(); mostraPosta(); }
   if (pagina === "musica") mostraMusica();
   if (pagina === "cs2") {
     const c = S.cs2, [t, p] = c.errore ? ["CS2 non è collegato", c.errore]
@@ -1074,9 +1086,14 @@ const rpm = n => n ? `${n.toLocaleString("it-IT", {useGrouping: "always"})} RPM`
 function mostraGiri(g) {
   const va = !!g.prese; $("giSi").hidden = g.pronto; $("giN").hidden = $("giD").hidden = !va;
   $("giT").textContent = !g.pronto ? "Li misura la scheda madre. Windows chiede il permesso una volta sola. DOKU legge e basta: non cambia la velocità."
-    : va ? "Per vederli sul dissipatore scegli Giri della pompa o Giri delle ventole in una delle sei scritte."
+    : va ? "Sotto trovi tutte le prese che girano: scrivi un nome per riconoscerle. A una presa con un hub arrivano i giri di una ventola sola. Per vederli sul dissipatore scegli Giri della pompa o Giri delle ventole in una delle sei scritte."
     : !g.errore ? "Leggo i giri dalla scheda madre…" : g.errore.startsWith("chip non conosciuto") ? "Su questa scheda madre DOKU non sa ancora leggere i giri. Manda il rapporto da Le tue luci." : "Non riesco a leggere i giri. Riprovo da solo; se resta così, manda il rapporto da Le tue luci.";
   if (!va) return;
+  // una riga per ogni presa che gira, o a cui hai dato un nome: così se una ventola si ferma lo vedi
+  const box = $("giTutte"), nomi = S.schermo.nomi; box.hidden = false;
+  if (!box.children.length) box.append(...g.prese.map((_, i) => el("label", {}, el("input", {value: nomi[i], maxLength: 24, placeholder: `Presa ${i + 1}`, ariaLabel: `Nome della presa ${i + 1}`, onchange: e => {
+    nomi[i] = e.target.value.trim(); manda("schermo_imposta", {nomi: [...nomi]}); }}), el("b"))));
+  g.prese.forEach((n, i) => { const r = box.children[i]; r.hidden = !n && !nomi[i] && document.activeElement !== r.firstChild; r.style.display = r.hidden ? "none" : ""; r.classList.toggle("ferma", !n); r.lastChild.textContent = rpm(n); });
   $("giP").textContent = rpm(g.pompa); $("giV").textContent = g.ventole ? rpm(g.ventole) : "ferme";
   for (const [id, k] of [["giSP", "pompa"], ["giSV", "ventole"]]) {
     const s = $(id); if (!s.children.length) { s.append(el("option", {value: -1, textContent: "Automatica"}), ...g.prese.map((_, i) => el("option", {value: i}))); s.onchange = () => schermo({[k]: +s.value}); }
@@ -1084,6 +1101,14 @@ function mostraGiri(g) {
     if (document.activeElement !== s) s.value = S.schermo[k];
   }
 }
+function mostraPosta() {
+  const p = S.posta; $("po").hidden = !p.vista; $("po").style.display = p.vista ? "" : "none"; $("poCopia").hidden = !p.attiva; $("poSi").textContent = p.attiva ? "Spegni i messaggi" : "Ricevi i messaggi";
+  $("poT").textContent = !p.attiva ? "andryx ti può mandare messaggi e GIF sul dissipatore. Si vedono per 10 secondi, poi torna tutto com'era. Passano cifrati da internet, sul servizio ntfy.sh."
+    : !S.schermo.attivo ? "Accesi, ma lo schermo non lo comanda DOKU: premi il pulsante in alto, se no non si vedono."
+    : p.collegata ? "Accesi. Se andryx non ha ancora il codice, premi Copia il codice e mandaglielo." : p.errore ? "Non riesco a collegarmi a internet. Riprovo da solo." : "Mi collego…";
+}
+$("poSi").onclick = async () => { const si = !S.posta.attiva; await api.posta_accendi(si); S = await api.stato(); mostra(); toast(si ? "Ora copia il codice e mandalo ad andryx" : "Messaggi spenti: il codice di prima non vale più"); };
+$("poCopia").onclick = async () => toast(await api.posta_copia() ? "Codice copiato: su Discord incollalo ad andryx con Ctrl+V" : "Non riesco a copiarlo. Riprova.");
 $("giSi").onclick = async () => {
   const b = $("giSi"); b.disabled = true; toast("Windows chiede il permesso: scegli Sì");
   const e = await api.schermo_giri_attiva().catch(() => "Qualcosa non ha funzionato. Riprova."); b.disabled = false;
@@ -1110,7 +1135,7 @@ async function registra(disegna, durata) {
   const r = new MediaRecorder(c.captureStream(30), {mimeType: tipo, videoBitsPerSecond: 7e6}), pezzi = [], fine = new Promise((ok, no) => { r.onstop = ok; r.onerror = no; });
   r.ondataavailable = e => pezzi.push(e.data);
   const via = performance.now(); r.start();
-  await new Promise(ok => { const id = setInterval(() => { const t = (performance.now() - via) / 1000; if (t >= durata) { clearInterval(id); ok(); return; } disegna(g, t, c); carico = `Preparo il video: ${Math.round(t / durata * 100)}%`; if (pagina === "schermo") mostraSchermo(); }, 33); });
+  await new Promise(ok => { const id = setInterval(() => { const t = (performance.now() - via) / 1000; if (t >= durata) { clearInterval(id); ok(); return; } disegna(g, t, c); carico = `Preparo il video: ${Math.round(t / durata * 100)}%`; if (pagina === "schermo") { mostraSchermo(); mostraPosta(); } }, 33); });
   r.stop(); await fine;
   return new Blob(pezzi, {type: "video/mp4"});
 }
