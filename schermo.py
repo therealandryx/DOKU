@@ -31,6 +31,8 @@ BASE = {"attivo": False, "sfondo": FABBRICA[0], "scritte": ["GPU Temperature", "
         "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome"}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
 FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
+INFO = re.compile(r"doku_info_[0-9a-f]{6}\.jar")             # il programmino che scrive le info, in info/
+TEMP = "/data/local/tmp/"
 MASSIMO = 60_000_000                                     # byte per un file
 QUANTI = 12
 
@@ -135,6 +137,8 @@ class Sensori:
 
 # ---------- adb: si parla col suo servizio, che può essere anche quello aperto dal programma ASUS ----------
 class Adb:
+    QUALE = r"\b(device|product):cm16\b"                 # solo il dissipatore
+
     def __init__(self, exe, casa, porta=5037):
         self.exe, self.casa, self.porta, self.mio, self.lock = exe, casa, porta, False, threading.Lock()
 
@@ -189,7 +193,7 @@ class Adb:
         with self._apri() as s:
             self._chiedi(s, "host:devices-l")
             righe = self._tanti(s, int(self._tanti(s, 4), 16)).decode("utf-8", "replace").splitlines()
-        v = [r.split()[0] for r in righe if " device " in r and re.search(r"\b(device|product):cm16\b", r)]
+        v = [r.split()[0] for r in righe if " device " in r and re.search(self.QUALE, r)]
         if not v and prove:                              # il servizio appena aperto ci mette un attimo a vederlo
             time.sleep(1)
             return self._schermo(prove - 1)
@@ -219,11 +223,11 @@ class Adb:
         return b[i:]
 
     def metti(self, nome, dati):
-        assert MIO.fullmatch(nome) or FILM.fullmatch(nome)
+        assert MIO.fullmatch(nome) or FILM.fullmatch(nome) or INFO.fullmatch(nome)
         with self._schermo() as s:
             s.settimeout(60)
             self._chiedi(s, "sync:")
-            dove = f"{CARTELLA}{nome},33188".encode()    # 0644
+            dove = f"{TEMP if INFO.fullmatch(nome) else CARTELLA}{nome},33188".encode()    # 0644
             s.sendall(b"SEND" + struct.pack("<I", len(dove)) + dove)
             for i in range(0, len(dati), 65536):
                 p = dati[i:i + 65536]
@@ -252,6 +256,26 @@ class Adb:
             r = self._tanti(s, int(self._tanti(s, 4), 16)).decode("utf-8", "replace")
         return "; ".join(" ".join(x.split()[1:4]) for x in r.splitlines() if x.strip()) or "nessuno"
 
+    def grezza(self, tutta=False):
+        """Lo schermo punto per punto: (largo, alto, dati RGBA). Senza `tutta`, solo le misure."""
+        with self._schermo() as s:
+            self._chiedi(s, "exec:screencap")
+            w, h, _, _ = struct.unpack("<IIII", self._tanti(s, 16))
+            if not 100 < w < 9999 or not 100 < h < 9999:
+                raise OSError("lo schermo non ha mandato le misure")
+            return w, h, self._tanti(s, w * h * 4) if tutta else b""
+
+    def info(self, nome, w, h):
+        """Avvia il programmino che disegna le info (info/Info.java). Vive finché resta aperto il collegamento restituito."""
+        assert INFO.fullmatch(nome)
+        s = self._schermo()
+        try:
+            self._chiedi(s, f"exec:CLASSPATH={TEMP}{nome} app_process / Info {w} {h} 2>&1")
+        except Exception:
+            s.close()
+            raise
+        return s
+
     def ferma(self):
         """Solo se il servizio l'ho aperto io."""
         if self.mio:
@@ -262,9 +286,86 @@ class Adb:
                 pass
 
 
+class Info:
+    """Le info di CS2 col nostro carattere, disegnate sopra al video da un programmino lanciato via adb.
+    Il dissipatore da solo non lascia scegliere né carattere né posizione. Se qualcosa non va restano le sue scritte."""
+
+    def __init__(self, adb, jar):
+        self.adb, self.jar, self.va, self.errore, self.prove = adb, jar, False, "", 0
+        self.s, self.filo, self.ultime, self.quando, self.vivo = None, None, "", 0.0, False
+
+    def mostra(self, caselle):
+        """Da chiamare a ogni giro durante la partita. Vero se le info si vedono."""
+        riga = "C" + "\t".join("\x1f".join(str(x) for x in c) for c in caselle)
+        ora = time.monotonic()
+        if not self.vivo:
+            self.vivo, self.prove = True, 0
+        if self.filo is None and not self.va and self.prove < 3:
+            self.prove += 1
+            self.ultime = riga
+            self.filo = threading.Thread(target=self._parti, daemon=True)
+            self.filo.start()
+        elif self.va and (riga != self.ultime or ora - self.quando > 1):
+            try:
+                self.s.sendall(((riga if riga != self.ultime else "P") + "\n").encode())
+                self.ultime, self.quando = riga, ora
+            except OSError as e:
+                self._cade(e)
+        return self.va
+
+    def _cade(self, e):
+        self.va, self.errore = False, f"{type(e).__name__}: {e}"[:160]
+        s, self.s = self.s, None
+        if s:
+            s.close()
+
+    def _parti(self):
+        s = None
+        try:
+            b = self.jar.read_bytes()
+            nome = f"doku_info_{hashlib.sha1(b).hexdigest()[:6]}.jar"
+            self.adb.metti(nome, b)
+            w, h, _ = self.adb.grezza()
+            s = self.adb.info(nome, w, h)
+            s.sendall((self.ultime + "\n").encode())
+            detto, fine = b"", time.monotonic() + 15
+            while b"pronto" not in detto:
+                s.settimeout(max(0.1, fine - time.monotonic()))
+                p = s.recv(4096)
+                detto += p
+                if not p or time.monotonic() > fine or len(detto) > 9000:
+                    raise OSError("info: " + (detto.decode("utf-8", "replace").strip()[:120] or "nessuna risposta"))
+            # si vede davvero? nell'angolo c'è un quadratino verde, finché non lo faccio togliere
+            for _ in range(3):
+                time.sleep(0.2)
+                s.sendall(b"P\n")
+                w, h, d = self.adb.grezza(True)
+                i = (6 * w + 6) * 4
+                if all(abs(a - c) < 50 for a, c in zip(d[i:i + 3], (0x1E, 0xE3, 0xA7))):
+                    break
+            else:
+                raise OSError("info disegnate ma non si vedono")
+            s.sendall(b"V\n")
+            s.settimeout(2)
+            if not self.vivo:                            # nel frattempo la partita è finita
+                raise OSError("partita finita")
+            self.s, self.va, self.errore, self.ultime = s, True, "", ""
+        except Exception as e:
+            if s:
+                s.close()
+            self.errore = f"{type(e).__name__}: {e}"[:160]
+        self.filo = None
+
+    def ferma(self):
+        self.vivo = self.va = False
+        s, self.s = self.s, None
+        if s:
+            s.close()
+
+
 class Schermo:
-    def __init__(self, imp, adb, casa, film):
-        self.imp, self.adb, self.casa, self.film = imp, adb, casa, film
+    def __init__(self, imp, adb, casa, film, info):
+        self.imp, self.adb, self.casa, self.film, self.info = imp, adb, casa, film, Info(adb, info)
         self.pronti, self.quanti, self._copia = {}, 0, None      # animazioni di CS2 già sullo schermo
         self.trovato, self.collegato, self.errore, self.firmware = False, False, "", ""
         self.h, self.n, self.sens, self.vivo = None, 0, None, True
@@ -361,7 +462,8 @@ class Schermo:
         return [f"  trovato: {'sì' if self.trovato else 'no'}, lo comanda DOKU: {'sì' if self.imp['attivo'] else 'no'}, collegato: {'sì' if self.collegato else 'no'}",
                 f"  firmware: {self.firmware or 'non letto'}, messaggi: {self.n}, ultimo errore: {self.errore or 'nessuno'}",
                 f"  adb: {adb}, sfondo: {self.imp['sfondo']}, sfondi tuoi: {len(self.imp['miei'])}",
-                f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}"]
+                f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
+                f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}"]
 
     # ---- il filo che parla con lo schermo
     def _manda(self, risorsa, dati=None):
@@ -429,9 +531,12 @@ class Schermo:
         if v is None:
             if self._cs is not None:                     # partita finita: torna lo sfondo scelto
                 self._cs = None
+                self.info.ferma()
                 self._fai.add("tutto")
             return False
-        film, testi, colore = v
+        film, testi, colore, caselle = v
+        if self.info.mostra(caselle):                    # le disegniamo noi: via quelle del dissipatore
+            testi = [""] * 6
         ora = time.monotonic()
         file = self.pronti.get(film) or self.pronti.get("ct") or self.imp["sfondo"]
         cs = self._cs = self._cs or {"file": None, "testi": None, "quando": 0.0}
@@ -472,6 +577,7 @@ class Schermo:
 
     def _chiudi(self, saluta):
         self._cs = None
+        self.info.ferma()
         h, self.collegato = self.h, False
         if h:
             try:

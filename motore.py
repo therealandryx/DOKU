@@ -165,7 +165,7 @@ class Motore:
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
-        self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film")
+        self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film", QUI / "info" / "doku_info.jar")
         nuovo = not self.imp["cs2"]["token"]
         if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
             self.imp["cs2"]["token"] = secrets.token_hex(12)

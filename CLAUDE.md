@@ -17,5 +17,6 @@ Regole:
 - Le MSI RTX 40/50 le comanda `msi.py` (NvAPI, indirizzo 0x68), non OpenRGB. Mai scrivere il registro 0x3F: salva nella memoria della scheda. Al massimo 5 colori al secondo (`RITMO`): a 10 il chip si blocca.
 - `musica.py`: il limite dei lampi sta in `Analisi.senti`. Dopo ogni modifica va riprovato con suoni a raffica: mai più di 3 salti di luce al secondo.
 - `schermo.py` comanda lo schermo del ROG RYUO IV. Regole in cima al file: su adb si scrivono solo i file `doku_*`, mai i comandi del firmware, e i messaggi USB si creano solo con `messaggio()` (uno malformato blocca lo schermo).
-- Le animazioni di CS2 per il dissipatore stanno in `film/` e le disegna `film_cs2.py` (serve ffmpeg, qualche minuto). Vanno sullo schermo prima della partita: in gioco si cambia solo quale si vede. Niente scritte nei video: non sappiamo dove cadono quelle dello schermo.
+- Le animazioni di CS2 per il dissipatore stanno in `film/` e le disegna `film_cs2.py` (serve ffmpeg, qualche minuto). Vanno sullo schermo prima della partita: in gioco si cambia solo quale si vede. Niente scritte nei video.
+- Le info di CS2 sul dissipatore le disegna `info/Info.java`, un programmino temporaneo lanciato via adb (non installa niente, si chiude quando DOKU si stacca). Se lo cambi, ricompilalo con `info/crea_info.py` (Android Studio e fonttools) e provalo su un Android vero o simulato. Se non parte restano le scritte del dissipatore.
 - `DOKU.exe.config` serve: senza, .NET rifiuta le librerie scaricate da internet.

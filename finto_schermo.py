@@ -62,6 +62,7 @@ class AdbFinto:
     def __init__(self, usb, porta=0):
         self.usb, self.file, self.comandi = usb, {"altro.png": b"x"}, []
         self.video = {}
+        self.info, self.info_rotta = None, ""            # il programmino delle info: le sei caselle, o come deve fallire
         self.posti = [(120 + i % 3 * 700, 200 + i // 3 * 420) for i in range(6)]       # quelli veri non li so
         self.s = socket.create_server(("127.0.0.1", porta))
         self.porta = self.s.getsockname()[1]
@@ -92,7 +93,48 @@ class AdbFinto:
                         d.text((p[0], p[1] + 80), "42RPM" if x.startswith("Fan") else "42", v, grande)
         else:
             d.text((800, 480), "STANDBY", "#666", grande)
+        if self.info and self.info_rotta != "invisibile":
+            self._info(d, ImageFont)
         return im
+
+    def _info(self, d, ImageFont):
+        """Più o meno come le disegna info/Info.java."""
+        for i, c in enumerate(self.info["c"]):
+            if len(c) < 3:
+                continue
+            nome, valore = ImageFont.truetype("impact.ttf", 54), ImageFont.truetype("impact.ttf", 150)
+            y, tot = 85 + i % 3 * 335, sum(d.textlength(q[6:], valore) for q in c[2:])
+            d.text((100 if i < 3 else 2140 - d.textlength(c[0], nome), y - 20), c[0], "#ddd", nome)
+            x = 100 if i < 3 else 2140 - tot
+            for q in c[2:]:
+                d.text((x, y + 40), q[6:], "#" + q[:6], valore)
+                x += d.textlength(q[6:], valore)
+        if self.info["segno"]:
+            d.rectangle((0, 0, 23, 23), "#1ee3a7")
+
+    def _programmino(self, s):
+        if self.info_rotta == "errore":
+            s.sendall(b"Error: could not find class")
+            return
+        self.info = {"c": [], "segno": True}
+        try:
+            b = b""
+            while p := s.recv(65536):
+                primo, b = not b and not self.info["c"], b + p
+                *righe, b = b.split(b"\n")
+                for r in righe:
+                    r = r.decode()
+                    if r[0] == "C":
+                        self.info["c"] = [x.split("\x1f") for x in r[1:].split("\t")]
+                        assert len(self.info["c"]) == 6
+                    elif r[0] == "V":
+                        self.info["segno"] = False
+                    else:
+                        assert r == "P"
+                if primo:
+                    s.sendall(b"pronto\n")
+        finally:
+            self.info = None
 
     def _fotogramma(self, nome, dati, t):
         import cv2
@@ -129,6 +171,15 @@ class AdbFinto:
                         s.sendall(b"OKAY")
                     elif c == "exec:screencap -p" and qui:
                         s.sendall(b"OKAY" + self.png())
+                        return
+                    elif c == "exec:screencap" and qui:
+                        s.sendall(b"OKAY" + struct.pack("<IIII", 2240, 1080, 1, 0))
+                        s.sendall(self.immagine().convert("RGBA").tobytes())
+                        return
+                    elif c.startswith("exec:CLASSPATH=/data/local/tmp/doku_info_") and qui:
+                        assert "/data/local/tmp/" + c.split("/")[4].split()[0] in self.file and " Info 2240 1080 " in c
+                        s.sendall(b"OKAY")
+                        self._programmino(s)
                         return
                     elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_cs2*") and qui:
                         s.sendall(b"OKAY" + "".join(f"{len(b)} /sdcard/pcMedia/{n}\n" for n, b in list(self.file.items()) if n.startswith("doku_cs2")).encode())

@@ -311,7 +311,8 @@ class Cs2:
                     "vince": "CT" if ct > t else "T" if t > ct else "", "ev": [(ora - a, b, c) for a, b, c in self.ev]}
 
     def per_schermo(self):
-        """Per lo schermo del dissipatore: (animazione, sei scritte, colore), o None fuori dalla partita."""
+        """Per lo schermo del dissipatore: (animazione, sei scritte, colore, sei caselle), o None fuori dalla partita.
+        Le scritte sono la riserva; una casella è (etichetta, barra da 0 a 100 o -1, "RRGGBBvalore", ...): tre a sinistra, tre a destra."""
         if not (self.finta or self.in_partita()):
             return None
         with self.lock:
@@ -328,11 +329,19 @@ class Cs2:
                     else "morto" if not vivo else "t" if io == "T" else "ct")
             fase = (f"BOMBA {resta}" if resta is not None else "ACE!" if ace else "PARTITA FINITA" if s["fase"] == "gameover" else "RISCALDAMENTO" if s["fase"] == "warmup"
                     else {"vinto": "ROUND VINTO", "perso": "ROUND PERSO"}.get(film) or (nome or "ACQUISTI" if s["fase"] == "freezetime" else "IN GIOCO"))
-            scritte = [f"VITA {st.get('health', 100)}" if vivo else "ELIMINATO", f"ARMATURA {st.get('armor', 0)}" if vivo else "",
-                       f"COLPI {arma['ammo_clip']}/{arma.get('ammo_reserve', 0)}" if vivo and "ammo_clip" in arma else "",
-                       f"K {k.get('kills', 0)}  D {k.get('deaths', 0)}", f"CT {ct}  T {t}", fase]
+            B, G, vita, arm = "FFFFFF", "9AA4B2", st.get("health", 100), st.get("armor", 0)
+            colpi = (arma["ammo_clip"], arma.get("ammo_reserve", 0)) if vivo and "ammo_clip" in arma else None
+            caselle = [("VITA", vita, f"{'FF4655' if vita <= 30 else B}{vita}") if vivo else ("STATO", -1, "FF4655ELIMINATO"),
+                       ("ARMATURA", arm, f"{B}{arm}") if vivo else (),
+                       ("COLPI", -1, f"{'FF4655' if not colpi[0] else B}{colpi[0]}", f"{G}/{colpi[1]}") if colpi else (),
+                       ("PUNTEGGIO", -1, f"6FB4FF{ct}", f"{G}:", f"FFA040{t}"), ("K / D", -1, f"{B}{k.get('kills', 0)}", f"{G}/{k.get('deaths', 0)}"),
+                       ("BOMBA", -1, f"FFD25A{resta}") if resta is not None else ("ROUND", -1, "FFD25AACE!") if ace else ("PARTITA", -1, "FFFFFFFINITA") if s["fase"] == "gameover"
+                       else ("ROUND", -1, "FFD25AVINTO") if film == "vinto" else ("ROUND", -1, "FF4655PERSO") if film == "perso" else ("MAPPA", -1, f"{B}{nome or 'CS2'}")]
+            scritte = [f"VITA\n{vita}" if vivo else "ELIMINATO", f"ARMATURA\n{arm}" if vivo else "",
+                       f"COLPI\n{colpi[0]}/{colpi[1]}" if colpi else "",
+                       f"K / D\n{k.get('kills', 0)}/{k.get('deaths', 0)}", f"CT : T\n{ct} : {t}", fase.replace("BOMBA ", "BOMBA\n")]
             colore = "#ffd25a" if film in ("ace", "vinto", "bomba") else "#ff5a66" if film == "perso" or vivo and s["vita"] <= 30 else "#ffffff"
-            return film, scritte, colore
+            return film, scritte, colore, caselle
 
     def comanda(self, attivo):
         """Le luci devono seguire CS2 in questo momento?"""
