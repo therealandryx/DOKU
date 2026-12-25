@@ -170,13 +170,40 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .punti{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-bottom:4px}
 .punti p{flex-basis:100%;font-size:14px;color:var(--tenue)}
 .punti label{display:flex;align-items:center;gap:8px;font-size:14px}
-.punti select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.scelta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.scelta select,.punti select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
 .punti input[type=text],.punti input[type=password]{height:40px;width:190px;padding:0 12px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
 .punti .tre{display:flex;gap:8px}
 .rotella{width:14px;height:34px;border-radius:7px;flex:none}
 .punti input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
 .punti input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .punti input[type=color]::-webkit-color-swatch{border:0;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff2e}
+.sens{border-top:1px solid var(--bordo);padding-top:12px;margin-top:4px;width:100%}
+.punti input[type=number]{height:40px;width:96px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.prof{display:flex;gap:8px;flex-wrap:wrap}
+.prof button{min-width:92px;padding:7px 14px;border-radius:10px;background:var(--piano);box-shadow:0 0 0 1px var(--bordo);text-align:left}
+.prof button:hover{background:var(--alto)}
+.prof button[aria-pressed=true]{box-shadow:0 0 0 2px var(--rosso)}
+.prof b{display:block;font-weight:600}
+.prof small{display:block;color:var(--tenue);font-size:13px;font-variant-numeric:tabular-nums}
+.map{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px;align-items:start;margin:10px 2px 26px}
+.tela{position:relative;aspect-ratio:16/10;border-radius:14px;background:#080d0d;overflow:hidden;box-shadow:0 0 0 1px var(--bordo);touch-action:none}
+.tela canvas{position:absolute;inset:0;width:100%;height:100%}
+.pz{position:absolute;padding:0;border-radius:6px;background:#1c282866;box-shadow:inset 0 0 0 1px #ffffff24;cursor:grab;touch-action:none}
+.pz.tondo{border-radius:50%}
+.pz:hover{box-shadow:inset 0 0 0 1px #ffffff70}
+.pz:active{cursor:grabbing}
+.pz[aria-pressed=true]{box-shadow:0 0 0 2px var(--testo)}
+.pz i{display:none;position:absolute;right:-12px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;cursor:move;background:radial-gradient(circle,var(--testo) 0 6px,#0c1212 6px 8px,#0000 8.5px)}
+.pz[aria-pressed=true] i{display:block}
+.lato{display:grid;gap:18px;justify-items:start}
+.lato .dir>span,.lato p{color:var(--tenue);font-size:14px}
+.lato .dir>span{display:block;margin-bottom:8px}
+.lato h3{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+#maPezzo{display:grid;gap:12px;width:100%}
+#maPezzo .curs{max-width:none;display:block}
+.dirmappa{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--tenue);font-size:14px;margin-bottom:8px}
+.dirmappa[hidden]{display:none}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;white-space:nowrap}
 .sw input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--bordo);position:relative;cursor:pointer;margin:0;transition:background-color .15s}
 .sw input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--testo);transition:transform .15s ease-out}
@@ -223,7 +250,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .schede{transition-delay:.08s}main{transition-delay:.16s}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--testo);color:#0c1212;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s ease-out}
 .toast.su{opacity:1;transform:translate(-50%,0)}
-@media(max-width:900px){.crea{grid-template-columns:1fr;gap:24px}.insegna{width:160px;height:160px}.scena{gap:24px}.adesso h1{font-size:36px}.eff{grid-template-columns:repeat(3,minmax(0,1fr))}.mus,.sch{grid-template-columns:1fr}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
+@media(max-width:900px){.crea{grid-template-columns:1fr;gap:24px}.insegna{width:160px;height:160px}.scena{gap:24px}.adesso h1{font-size:36px}.eff{grid-template-columns:repeat(3,minmax(0,1fr))}.mus,.sch,.map{grid-template-columns:1fr}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -259,8 +286,10 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
   <button role="tab" data-p="colori">Colori</button>
   <button role="tab" data-p="musica">Musica</button>
   <button role="tab" data-p="cs2">CS2</button>
+  <button role="tab" data-p="gta">GTA VI</button>
   <button role="tab" data-p="schermo" id="tabSchermo" hidden>Schermo</button>
   <button role="tab" data-p="luci">Le tue luci</button>
+  <button role="tab" data-p="mappa">Mappa</button>
 </nav>
 <div class="azioni">
   <button class="sec" id="sincro" title="Riprende il comando di tutte le luci e le fa ripartire insieme">Sincronizza le luci</button>
@@ -348,6 +377,19 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
     <div class="griglia eff" id="csEff"></div>
   </section>
 
+  <section id="p-gta" hidden>
+    <div class="cs">
+      <div><h2 id="gtT"></h2><p id="gtP"></p></div>
+      <div class="az"><button class="primo" id="gtVia"></button><button class="sec" id="gtTutti"></button></div>
+      <div class="op">
+        <label class="scelta">Dove vedi il gioco<select id="gtDove"></select></label>
+        <label class="sw"><input type="checkbox" id="gtMorbido">Attenua sirene e lampi</label>
+      </div>
+    </div>
+    <div class="titolo"><h2>Cosa fanno le luci</h2><p>Clicca un momento per provarlo sulle tue luci.</p></div>
+    <div class="griglia eff" id="gtEff"></div>
+  </section>
+
   <section id="p-schermo" hidden>
     <div class="cs">
       <div><h2 id="scT"></h2><p id="scP"></p></div>
@@ -359,7 +401,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
         <label class="curs"><span>Luminosità dello schermo <b id="scLuceV"></b></span><input type="range" id="scLuce" min="5" max="100"></label>
         <div class="due"><label><input type="color" id="scTit">Titoli</label><label><input type="color" id="scVal">Numeri</label></div>
         <div class="posti" id="scPosti"></div>
-        <label class="sw"><input type="checkbox" id="scCs2">In partita mostra CS2</label>
+        <label class="sw"><input type="checkbox" id="scCs2">In partita mostra il gioco (CS2 o GTA VI)</label>
         <button class="sec" id="scProva"></button>
       </div>
     </div>
@@ -374,7 +416,21 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
     <input type="file" id="scFile" accept="image/*,video/*" hidden>
   </section>
 
+  <section id="p-mappa" hidden>
+    <div class="titolo"><h2>La mappa delle tue luci</h2><p>Metti ogni pezzo dove sta davvero: le scene attraversano tutto il setup in ordine.</p></div>
+    <div class="map">
+      <div class="tela" id="maTela"><canvas id="maCv"></canvas></div>
+      <div class="lato">
+        <label class="sw"><input type="checkbox" id="maAttiva">Le luci seguono la mappa</label>
+        <div class="dir"><span>Direzione delle animazioni</span><div id="maDir"></div></div>
+        <div id="maPezzo"></div>
+        <button class="sec" id="maOrdina">Rimetti tutto in ordine</button>
+      </div>
+    </div>
+  </section>
+
   <section id="p-luci" hidden>
+    <p class="dirmappa" id="dirMappa" hidden>La direzione delle animazioni adesso la decide la Mappa. <button class="sec" id="vaiMappa">Apri la Mappa</button></p>
     <div id="avvisi"></div>
     <div id="lista"></div>
     <div id="mouse"></div>
@@ -499,7 +555,7 @@ function accendi(s, {tieni = false} = {}) {
   S.scena = {nome: s.nome, effetto: s.effetto, colori: s.colori.map(c => c.slice()), velocita: s.velocita, forza: s.forza ?? 1}; S.acceso = true;
   manda("scena", S.scena);
   S.musica.attiva = false;           // scegliere una scena ferma la musica
-  if (S.cs2.comanda) toast("Ora comanda CS2: la scena torna a fine partita");
+  if (S.gioco) toast("Ora comanda il gioco: la scena torna a fine partita");
   if (!tieni) { sel = 0; tinta(); }
   mostra();
 }
@@ -535,7 +591,7 @@ function giro(ms) {
   for (let i = 0; i < N; i++) {
     let c = colore(S.scena, i / (N - 1), ora - S.inizio, i).map(v => v * Math.max(.3, S.scena.forza));
     if (prima) { const v = colore(prima.s, i / (N - 1), ora - prima.inizio, i); c = c.map((q, j) => v[j] * Math.max(.3, prima.s.forza) * (1 - f) + q * f); }
-    if (vivo && (S.cs2.comanda || S.musica.attiva && S.acceso)) c = vivo.col.slice(i * 3, i * 3 + 3);
+    if (vivo && (S.gioco || S.musica.attiva && S.acceso)) c = vivo.col.slice(i * 3, i * 3 + 3);
     im.data.set([c[0] * k, c[1] * k, c[2] * k, 255], i * 4);
   }
   gm.putImageData(im, 0, 0);
@@ -603,7 +659,7 @@ function mostra() {
   $("parete").classList.toggle("on", S.acceso);
   $("nome").textContent = S.acceso ? s.nome : "Luci spente";
   $("desc").textContent = S.acceso ? (pr ? pr.desc : `${fx[0]}: ${fx[3].toLowerCase()}`) : `Alla riaccensione riparte ${s.nome}.`;
-  const cs = (S.cs2.comanda || S.musica.attiva) && S.acceso;
+  const cs = (S.gioco || S.musica.attiva) && S.acceso;
   if (cs && vivo) { $("nome").textContent = vivo.titolo; $("desc").textContent = vivo.testo; }
   $("acceso").textContent = S.acceso ? "Spegni le luci" : "Accendi le luci"; $("insegna").setAttribute("aria-label", $("acceso").textContent); $("insegna").title = $("acceso").textContent;
   $("stato").textContent = n ? (n === 1 ? "1 luce collegata" : `${n} luci collegate`) + (att < n ? `, ${n - att} esclus${n - att === 1 ? "a" : "e"}` : "") + (S.cercando ? ". Cerco le altre…" : "") : S.cercando ? "Cerco le tue luci…" : "Nessuna luce collegata";
@@ -611,7 +667,7 @@ function mostra() {
   cursore($("lum"), Math.round(S.luminosita * 100)); $("lumV").textContent = $("lum").value + "%";
   $("velBox").hidden = !fx[2] || cs; cursore($("vel"), daVel(s.velocita)); const v = +$("vel").value; $("velV").textContent = v < 38 ? "lenta" : v < 70 ? "normale" : "veloce";
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina));
-  for (const p of ["scene", "colori", "musica", "cs2", "schermo", "luci"]) $("p-" + p).hidden = p !== pagina;
+  for (const p of ["scene", "colori", "musica", "cs2", "gta", "schermo", "luci", "mappa"]) $("p-" + p).hidden = p !== pagina;
 
   seCambia("mie", S.mie, () => { viste = viste.filter(q => !$("mie").contains(q.cv)); $("mieBox").hidden = !S.mie.length;
     $("mie").replaceChildren(...S.mie.map(m => tessera(() => m, FX[m.effetto][0], 128, 32, () => accendi(m), async () => { S = await api.elimina_mia(m.nome); mostra(); toast(`"${m.nome}" eliminata`); }))); });
@@ -642,7 +698,20 @@ function mostra() {
     $("csFinta").textContent = c.finta ? "Ferma la partita finta" : "Prova una partita finta";
     $("csAttivo").checked = c.attivo; $("csMorbido").checked = c.morbido;
   }
+  if (pagina === "gta") {
+    const g = S.gta, [t, p] = g.tutti ? ["Prova degli effetti", "Passano tutti, uno dopo l'altro: circa un minuto."]
+      : g.errore ? ["Non riesco a leggere lo schermo", `${g.errore}. Se il gioco è a schermo intero esclusivo, mettilo in finestra senza bordi.`]
+      : !g.attivo ? ["Le luci seguono GTA VI", "DOKU guarda lo schermo e riconosce stelle, vita, focus e uccisioni. Non tocca il gioco, non salva immagini e non le manda a nessuno. Quando non vede GTA VI non fa niente."]
+      : g.in_partita ? ["Sei in partita", "Le luci seguono il gioco. Quando smetti torna la tua scena."]
+      : ["Aspetto GTA VI", "Appena vedo la barra della vita le luci partono da sole. Vale anche per la console, se la vedi in una finestra sul PC. Con l'HDR di Windows acceso potrei non riconoscere i colori."];
+    $("gtT").textContent = t; $("gtP").textContent = p; $("gtVia").textContent = g.attivo ? "Smetti di seguire GTA VI" : "Segui GTA VI"; $("gtVia").className = g.attivo ? "sec" : "primo";
+    $("gtTutti").textContent = g.tutti ? "Ferma la prova" : "Prova effetti"; $("gtMorbido").checked = g.morbido;
+    seCambia("gtDove", g.schermi, () => $("gtDove").replaceChildren(el("option", {value: -1, textContent: "Nella finestra che sto usando"}), ...g.schermi.map((x, i) => el("option", {value: i, textContent: `Schermo ${i + 1}${i ? "" : ", principale"} (${x})`}))));
+    $("gtDove").value = g.dove;
+  }
+  if (pagina === "mappa") seCambia("mappa", [S.luci.map(l => [l.id, l.led]), S.cercando], vediMappa);
   if (pagina === "luci") {
+    $("dirMappa").hidden = !S.mappa;
     seCambia("avvisi", [S.avviso, S.disturbi], () => { $("avvisi").replaceChildren();
       if (S.avviso) $("avvisi").append(el("div", {className: "avviso"}, el("p", {textContent: S.avviso})));
       if (S.disturbi.length) $("avvisi").append(el("div", {className: "avviso"}, el("p", {textContent: `${S.disturbi.join(", ")}: ${S.disturbi.length > 1 ? "se restano aperti possono" : "se resta aperto può"} riprendersi i colori delle luci.`}),
@@ -651,6 +720,7 @@ function mostra() {
       ? el("div", {className: "vuoto"}, el("h2", {textContent: "Cerco le tue luci"}), el("p", {textContent: "La prima volta può volerci mezzo minuto."}))
       : (() => { const d = el("div", {className: "vuoto"}, el("h2", {textContent: "Nessuna luce trovata"})), ul = el("ul"); ul.append(el("li", {textContent: "Luci del PC: chiudi i programmi delle marche (iCUE, Synapse, CAM…) e premi Cerca di nuovo."}), el("li", {textContent: "Govee: nell'app Govee Home apri la luce, poi Impostazioni, e accendi Controllo LAN."}), el("li", {textContent: "RAM e alcune schede madri: premi Attiva anche la RAM e poi Sì quando Windows chiede il permesso."})); d.append(ul); return d; })()])));
     S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r && r.agg) r.agg(l); });
+    $("lista").querySelectorAll(".ang").forEach(a => { a.inert = !!S.mappa; a.style.opacity = S.mappa ? .35 : ""; });
     $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram && S.ram_auto; $("ramVia").hidden = !S.ram_auto; $("ramVia").disabled = S.cercando; $("permesso").textContent = S.ram_auto ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
     $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
     $("chiusura").checked = S.alla_chiusura === "spegni";
@@ -731,13 +801,106 @@ async function vediMouse() {
   const fai = async (chiama, fatto) => { metti.disabled = torna.disabled = true; try { toast(await chiama() || fatto); } catch { toast("Non riesco a parlare col mouse: riprova"); } finally { metti.disabled = torna.disabled = false; vediMouse(); } };
   metti.onclick = () => scelta.value === "segue" ? fai(() => api.mouse_segui(), "Fatto: il mouse segue DOKU") : fai(() => api.mouse_metti(scelta.value, daEsa(c.value), vel.value === "1"), "Fatto: guarda la rotella del mouse"); torna.onclick = () => fai(() => api.mouse_rimetti(), "Il mouse ha di nuovo la luce di prima");
   const nota = el("small"), r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: "Fnatic BOLT"}), nota),
-    el("div", {className: "punti"}, luce, el("label", {}, "Animazione", scelta), cL, vL, metti, torna, testo));
+    el("div", {className: "punti"}, luce, el("label", {}, "Animazione", scelta), cL, vL, metti, torna, testo, sensore(m)));
   let fase = 0, prima = 0;
   const giro = t => { if (!r.isConnected) return; requestAnimationFrame(giro); if (pagina !== "luci" || t - prima < 30) return;
     const giri = {respiro: 4, battito: 2, arcobaleno: 6}[scelta.value] || 1; fase += Math.min(.1, (t - prima) / 1000) / giri / (vel.value === "1" ? 1 : 1.8); prima = t;
     const s = S.scena, q = css(scelta.value === "segue" ? uno(s.effetto, pulita(s.colori, s.effetto), s.velocita, .5, calmo.matches ? 0 : t / 1000, 0).map(v => S.acceso ? v * s.forza : 0) : rotella(scelta.value, daEsa(c.value), calmo.matches ? {respiro: .5, battito: .2}[scelta.value] || 0 : fase)); luce.style.background = q; luce.style.boxShadow = `0 0 16px ${q}`; };
   r.agg = x => { torna.hidden = !x.cambiato; nota.textContent = x.segue ? x.stato || "Sta seguendo DOKU" : "Mouse, 1 punto luce nella rotella"; }; r.agg(m); scelta.value = m.segue || !m.cambiato ? "segue" : "fisso"; vedi(); $("mouse").replaceChildren(r); requestAnimationFrame(giro);
 }
+
+/* I quattro profili del mouse e i loro DPI. Stanno nella memoria del mouse: si scrive solo premendo Salva */
+function sensore(m) {
+  const box = el("div", {className: "punti sens"}), prof = el("div", {className: "prof"}), testo = el("p"), n = el("input", {type: "number", min: 100, max: 19000, step: 100, ariaLabel: "DPI del profilo in uso"});
+  const salva = el("button", {type: "button", className: "sec", textContent: "Salva i DPI"}), torna = el("button", {type: "button", className: "sec", textContent: "DPI di prima"}), riprova = el("button", {type: "button", className: "sec", textContent: "Riprova", onclick: () => vai(() => api.mouse_leggi())});
+  const dpi = el("label", {}, "DPI", n), tutti = [prof, dpi, salva, torna];
+  const vai = async (chiama, fatto) => {
+    box.inert = true; let r; try { r = await chiama(); } catch { r = {errore: "Non riesco a parlare col mouse: riprova."}; } box.inert = false;
+    if (r.errore) { testo.textContent = r.errore; riprova.hidden = false; return; }
+    riprova.hidden = true; tutti.forEach(x => x.hidden = false); testo.textContent = "Ogni profilo ha i suoi DPI, la sua luce e i suoi tasti. Scegline uno per usarlo. I DPI restano salvati nel mouse, anche con DOKU chiuso. Prima di cambiarli chiudi Fnatic OP.";
+    prof.replaceChildren(...r.dpi.map((d, i) => { const b = el("button", {type: "button", onclick: () => i !== r.profilo && vai(() => api.mouse_profilo(i), `Il mouse usa il profilo ${i + 1}`)}, el("b", {textContent: `Profilo ${i + 1}`}), el("small", {textContent: `${d} DPI`})); b.setAttribute("aria-pressed", i === r.profilo); return b; }));
+    n.value = r.dpi[r.profilo]; torna.hidden = !r.cambiati.includes(r.profilo);
+    salva.onclick = () => { const v = Math.round(+n.value / 100) * 100; v >= 100 && v <= 19000 ? vai(() => api.mouse_dpi(r.profilo, v), `Fatto: profilo ${r.profilo + 1} a ${v} DPI`) : toast("Scrivi un numero tra 100 e 19000"); };
+    torna.onclick = () => vai(() => api.mouse_dpi(r.profilo, null), "Il profilo ha di nuovo i DPI di prima");
+    if (fatto) toast(fatto);
+  };
+  n.onkeydown = e => { if (e.key === "Enter") salva.click(); };
+  tutti.forEach(x => x.hidden = true); testo.textContent = "Leggo i profili del mouse…"; riprova.hidden = true; box.append(...tutti, riprova, testo); vai(() => api.mouse_leggi());
+  return box;
+}
+
+/* ---- Mappa: un piano di 160 x 100 dove ogni pezzo sta al suo posto. I conti sono gli stessi di mappa.py ---- */
+let MA = null, maSel = null, maNodi = {};
+const maPosto = p => ({x: p.x, y: p.y, l: p.l, a: p.a, forma: p.forma}), maRad = g => g * Math.PI / 180;
+function maPunti(p) {
+  const c = Math.cos(maRad(p.a)), s = Math.sin(maRad(p.a)), n = p.u.length;
+  return p.u.map((u, i) => { const g = i * 2 * Math.PI / n, tondo = p.forma === "cerchio", dx = tondo ? (n > 1 ? Math.cos(g) * p.l / 2 : 0) : (u - .5) * p.l, dy = tondo ? (n > 1 ? Math.sin(g) * p.l / 2 : 0) : (p.v[i] - .5) * p.l * p.alto;
+    return [p.x + dx * c - dy * s, p.y + dx * s + dy * c]; });
+}
+function disegnaMappa() {
+  if (!MA) return;
+  const cv = $("maCv"), dpr = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr), k = W / 160, g = cv.getContext("2d");
+  if (!W) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = Math.cos(maRad(MA.angolo)), s = Math.sin(maRad(MA.angolo)), tutti = MA.pezzi.map(p => maPunti(p)), q = tutti.flat().map(([x, y]) => x * c + y * s);
+  const da = Math.min(...q), a = Math.max(...q), dove = (x, y) => a - da > 1 ? Math.max(0, Math.min(1, (x * c + y * s - da) / (a - da))) : .5;
+  const tinta = p => { const i = Math.round(p * (N - 1)) * 4; return [im.data[i], im.data[i + 1], im.data[i + 2]]; };
+  g.fillStyle = "#080d0d"; g.fillRect(0, 0, W, H);
+  if (a - da > 1) { const f = g.createLinearGradient(da * c * k, da * s * k, a * c * k, a * s * k); for (let i = 0; i <= 24; i++) f.addColorStop(i / 24, `rgba(${tinta(i / 24)},.2)`); g.fillStyle = f; g.fillRect(0, 0, W, H); }
+  MA.pezzi.forEach((p, i) => { const r = Math.max(2.2 * dpr, Math.min(1.5 * k, p.l * k / Math.max(1, p.alto ? 24 : p.u.length) * .42)), t = tutti[i], solo = p.led === 1 && t.reduce((o, [x, y]) => o + dove(x, y) / t.length, 0);
+    for (const [x, y] of t) { const q = tinta(solo === false ? dove(x, y) : solo); g.fillStyle = `rgba(${q},.28)`; g.beginPath(); g.arc(x * k, y * k, r * 2.1, 0, 7); g.fill(); g.fillStyle = `rgb(${q})`; g.beginPath(); g.arc(x * k, y * k, r, 0, 7); g.fill(); } });
+  g.font = `${12 * dpr}px Bahnschrift,"Segoe UI",sans-serif`; g.textAlign = "center"; const presi = [];      // i nomi: prima quello scelto, poi gli altri se c'è posto
+  for (const p of [...MA.pezzi].sort((x, y) => (y.id === maSel) - (x.id === maSel))) {
+    const nome = p.corto.length > 24 ? p.corto.slice(0, 23) + "…" : p.corto, w = g.measureText(nome).width, alto = p.forma === "cerchio" ? p.l / 2 : Math.abs(Math.sin(maRad(p.a))) * p.l / 2 + Math.abs(Math.cos(maRad(p.a))) * Math.max(5, p.l * p.alto + 4) / 2;
+    const x = Math.max(w / 2 + 6 * dpr, Math.min(W - w / 2 - 6 * dpr, p.x * k)); let y = (p.y + alto) * k + 15 * dpr; if (y > H - 4 * dpr) y = (p.y - alto) * k - 6 * dpr;
+    const b = [x - w / 2 - 4, y - 13 * dpr, x + w / 2 + 4, y + 3 * dpr]; if (presi.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+    presi.push(b); g.fillStyle = p.id === maSel ? "#e9f0ee" : "#9bafab"; g.fillText(nome, x, y);
+  }
+}
+function maMette(p) {                                      /* il pezzo sul piano, sopra ai suoi LED */
+  const b = maNodi[p.id], alto = p.forma === "cerchio" ? p.l : Math.max(5, p.l * p.alto + 4), largo = p.forma === "cerchio" ? p.l : p.l + 3;
+  b.style.cssText = `left:${p.x / 1.6}%;top:${p.y}%;width:${largo / 1.6}%;height:${alto}%;transform:translate(-50%,-50%) rotate(${p.a}deg)`;
+  b.classList.toggle("tondo", p.forma === "cerchio"); b.setAttribute("aria-pressed", p.id === maSel);
+}
+function maCambia(p, d, subito) {
+  Object.assign(p, d); p.x = Math.max(0, Math.min(160, p.x)); p.y = Math.max(0, Math.min(100, p.y)); p.l = Math.max(4, Math.min(160, p.l)); p.a = ((Math.round(p.a) % 360) + 360) % 360;
+  if (!MA.spostata) { MA.spostata = MA.attiva = true; $("maAttiva").checked = true; toast("Ora le luci seguono la mappa"); }
+  maMette(p); if (maPannello.agg) maPannello.agg(); disegnaMappa(); subito ? api.mappa_metti(p.id, maPosto(p)) : manda("mappa_metti", p.id, maPosto(p));
+}
+function maScegli(id) { maSel = id; MA.pezzi.forEach(maMette); maPannello(); disegnaMappa(); }
+function maPannello() {
+  const p = MA.pezzi.find(x => x.id === maSel); maPannello.agg = null;
+  if (!p) return $("maPezzo").replaceChildren(el("p", {textContent: MA.pezzi.length ? "Trascina un pezzo per spostarlo. Quando lo scegli compare un pallino: tiralo per allungarlo e girarlo." : S.cercando ? "Cerco le tue luci…" : "Non ho trovato luci da mettere sulla mappa. Vai in Le tue luci e premi Cerca di nuovo."}));
+  const cur = (nome, min, max, k, un) => { const b = el("b"), i = el("input", {type: "range", min, max, oninput: () => maCambia(p, {[k]: +i.value}), onchange: () => api.mappa_metti(p.id, maPosto(p))}); return [el("label", {className: "curs"}, el("span", {}, nome + " ", b), i), () => { cursore(i, Math.round(p[k])); b.textContent = Math.round(p[k]) + un; }]; };
+  const [l, lA] = cur("Lunghezza", 4, 160, "l", ""), [a, aA] = cur("Rotazione", 0, 359, "a", "°"), f = el("input", {type: "checkbox", checked: p.forma === "cerchio", onchange: () => maCambia(p, {forma: f.checked ? "cerchio" : "fila"}, true)});
+  const tondo = el("label", {className: "sw"}, f, "A cerchio, come una ventola"); tondo.hidden = !!p.alto || p.led < 3;
+  $("maPezzo").replaceChildren(el("h3", {textContent: p.nome}), l, a, tondo, ...(p.luce === "mouse" ? [] : [el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(p.luce, true, p.da, p.id === p.luce ? 0 : p.led); toast("Guarda quale luce lampeggia"); }})]));
+  maPannello.agg = () => { lA(); aA(); }; maPannello.agg();
+}
+async function vediMappa() {
+  let m; try { m = await api.mappa(); } catch { return; }
+  MA = m; $("maAttiva").checked = m.attiva; Object.values(maNodi).forEach(b => b.remove()); maNodi = {}; if (!m.pezzi.some(p => p.id === maSel)) maSel = null;
+  const [box, gira] = manopola(g => { MA.angolo = g; gira(g); disegnaMappa(); manda("mappa_usa", null, g); }, {nome: "tutta la mappa", angolo: m.angolo, righe: true, led: 2}); gira(m.angolo); $("maDir").replaceChildren(box);
+  for (const p of m.pezzi) {
+    const pallino = el("i"), b = maNodi[p.id] = el("button", {type: "button", className: "pz", title: p.nome}, pallino); b.setAttribute("aria-label", `${p.nome}: sposta con le frecce`);
+    const su = e => { const r = $("maTela").getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 160, (e.clientY - r.top) / r.height * 100]; };
+    let presa = null;
+    b.onpointerdown = e => { if (e.button) return; const [x, y] = su(e); if (maSel !== p.id) maScegli(p.id); presa = {gira: e.target === pallino, dx: p.x - x, dy: p.y - y, mossa: false}; b.setPointerCapture(e.pointerId); };
+    b.onpointermove = e => { if (!presa) return; const [x, y] = su(e);
+      if (!presa.gira) { const nx = x + presa.dx, ny = y + presa.dy; if (!presa.mossa && Math.hypot(nx - p.x, ny - p.y) < .6) return; presa.mossa = true; return maCambia(p, {x: Math.round(nx), y: Math.round(ny)}); }
+      presa.mossa = true; const g = Math.atan2(y - p.y, x - p.x) * 180 / Math.PI, v = Math.round(g / 45) * 45; maCambia(p, {l: Math.round(Math.hypot(x - p.x, y - p.y) * 2), a: Math.abs(g - v) < 5 && !e.shiftKey ? v : g}); };
+    b.onpointerup = b.onpointercancel = () => { if (presa && presa.mossa) api.mappa_metti(p.id, maPosto(p)); presa = null; };
+    b.onfocus = () => { if (maSel !== p.id) maScegli(p.id); };
+    b.onkeydown = e => { const d = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1]}[e.key]; if (!d) return; e.preventDefault(); const q = e.shiftKey ? 5 : 1; maCambia(p, {x: p.x + d[0] * q, y: p.y + d[1] * q}); };
+    $("maTela").append(b); maMette(p);
+  }
+  maPannello(); disegnaMappa();
+}
+$("maTela").onpointerdown = e => { if (e.target === $("maCv")) maScegli(null); };
+$("maAttiva").onchange = e => { MA.attiva = S.mappa = e.target.checked; MA.spostata = true; api.mappa_usa(e.target.checked, null); };
+$("maOrdina").onclick = async () => { await api.mappa_usa(null, 0, true); maSel = null; const era = MA.attiva; await vediMappa(); MA.spostata = era; toast("Pezzi rimessi in ordine"); };
+$("vaiMappa").onclick = () => document.querySelector("[data-p=mappa]").click();
+viste.push({cv: Object.assign($("maCv"), {disegna: disegnaMappa})});
 
 /* Strisce Wi-Fi Tuya: la chiave si scrive una volta e resta su questo PC */
 async function vediTuya() {
@@ -767,22 +930,22 @@ async function vediTuya() {
 let vivo = null;
 async function gioco() {
   for (;;) {
-    if (S.cs2.comanda && !document.hidden) {
+    if (S.gioco && !document.hidden) {
       const v = await api.cs2_vivo().catch(() => null);
-      if (v) { const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || !v.comanda; vivo = v; S.cs2.comanda = v.comanda; if (!v.comanda) S.cs2.finta = false; if (cambia) mostra(); }
+      if (v) { const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || !v.comanda; vivo = v; S.gioco = v.comanda; const tutti = S.gta.tutti !== v.gta.tutti; S.gta = v.gta; if (tutti) mostra(); if (!v.comanda) S.cs2.finta = false; if (cambia) mostra(); }
       await new Promise(r => setTimeout(r, 33));
     } else if (S.musica.attiva && S.acceso && !document.hidden) {
       const v = await api.musica_vivo().catch(() => null);
       if (v && S.musica.attiva) {
         const cambia = !vivo || v.titolo !== vivo.titolo || v.testo !== vivo.testo || v.comanda || v.uscite.length !== S.musica.uscite.length;
-        vivo = v; S.cs2.comanda = v.comanda; S.musica.uscite = v.uscite; if (cambia) mostra();
+        vivo = v; S.gioco = v.comanda; S.musica.uscite = v.uscite; if (cambia) mostra();
         if (pagina === "musica") v.livelli.forEach((q, i) => $("muBande").children[i].livello(q));
       }
       await new Promise(r => setTimeout(r, 33));
     } else { if (vivo) [...$("muBande").children].forEach(b => b.livello(0)); vivo = null; await new Promise(r => setTimeout(r, 120)); }
   }
 }
-function effettiCs(elenco) { $("csEff").append(...elenco.map(x => effetto(x, () => { api.cs2_prova(x.id); S.acceso = S.cs2.comanda = true; mostra(); }))); }
+const effettiGioco = (dove, prova, elenco) => $(dove).append(...elenco.map(x => effetto(x, () => { prova(x.id); S.acceso = S.gioco = true; mostra(); })));
 function effetto(x, scelto) {
     const cv = el("canvas", {width: 128, height: 24}), d = Uint8Array.from(atob(x.dati), c => c.charCodeAt(0)), giri = d.length / (x.led * 3);
     cv.disegna = t => {           // gli stessi fotogrammi delle luci, con mezzo secondo di pausa tra un giro e l'altro
@@ -831,7 +994,7 @@ function costruisciMusica() {
 function mostraMusica() {
   const m = S.musica, su = m.attiva && S.acceso;
   $("muT").textContent = su ? "Le luci seguono la musica" : "Le luci a tempo di musica";
-  $("muP").textContent = su ? (S.cs2.comanda ? "Ora comanda CS2: la musica torna a fine partita." : vivo ? vivo.testo : "Apro l'audio del PC…") : "DOKU ascolta quello che suona sul PC: Spotify, YouTube, giochi. Non registra niente. Per fermarla puoi anche scegliere una scena.";
+  $("muP").textContent = su ? (S.gioco ? "Ora comanda il gioco: la musica torna a fine partita." : vivo ? vivo.testo : "Apro l'audio del PC…") : "DOKU ascolta quello che suona sul PC: Spotify, YouTube, giochi. Non registra niente. Per fermarla puoi anche scegliere una scena.";
   $("muSi").textContent = su ? "Ferma la musica" : "Accendi la musica";
   [...$("muBande").children, ...$("muAltro").children].forEach(x => x.agg && x.agg());
   seCambia("uscite", [m.uscite, m.uscita], () => { $("muUscita").replaceChildren(el("option", {value: "", textContent: "Automatico: l'uscita di Windows"}), ...[...new Set([...m.uscite, m.uscita].filter(Boolean))].map(u => el("option", {value: u, textContent: u}))); $("muUscita").value = m.uscita; });
@@ -888,10 +1051,10 @@ function mostraSchermo() {
   if (s.attivo && s.collegato && s.cs2 && (!s.film[1] || s.film[0] < s.film[1])) $("scP").textContent = s.film_errore ? `Non riesco a copiare le animazioni di CS2 sullo schermo (${s.film_errore}). Riprovo da solo; se resta così, manda il rapporto da Le tue luci.` : `Copio le animazioni di CS2 sullo schermo: ${s.film[0]} di ${s.film[1] || "?"}.`;
   if (!$("scPosti").children.length) $("scPosti").append(...s.scritte.map((_, i) => el("label", {}, `Scritta ${i + 1}`, el("select", {onchange: e => schermo({attivo: true, scritte: S.schermo.scritte.map((v, j) => j === i ? e.target.value : v)})}, ...Object.entries(SCRITTE).map(([k, t]) => el("option", {value: k, textContent: t}))))));
   [...$("scPosti").children].forEach((l, i) => { if (document.activeElement !== l.lastChild) l.lastChild.value = s.scritte[i]; });
-  seCambia("sfondi", [s.miei, miniSc, carico], () => $("scSfondi").replaceChildren(
+  seCambia("sfondi", [s.miei, miniSc, carico, !!neonFoto, S.scena.effetto, S.scena.colori], () => $("scSfondi").replaceChildren(
     el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: () => $("scFile").click()}, el("div", {className: "mini", textContent: carico ? "…" : "+"}), el("strong", {textContent: carico || "Aggiungi il tuo"}), el("small", {textContent: carico ? "Lascia aperta questa pagina" : "Foto, GIF o video"}))),
     ...(!creatore.naturalWidth || s.miei.some(m => m.nome === MEME) ? [] : [el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: memeSuSchermo}, el("div", {className: "mini", style: `background-image:url(${memeMini()})`}), el("strong", {textContent: MEME}), el("small", {textContent: "Loda il sole"})))]),
-    ...s.miei.map(m => sfondo(m.file, m.nome, "Tuo", miniSc[m.file])), ...s.fabbrica.map((f, i) => sfondo(f, `ASUS ${i + 1}`, "Video già nello schermo"))));
+    sfondo("scena", "DOKU al neon", "Prende i colori della scena", neonMini(S.scena)), ...s.miei.map(m => sfondo(m.file, m.nome, "Tuo", miniSc[m.file])), ...s.fabbrica.map((f, i) => sfondo(f, `ASUS ${i + 1}`, "Video già nello schermo"))));
   $("scSfondi").querySelectorAll("[data-k]").forEach(t => t.firstChild.setAttribute("aria-pressed", s.attivo && t.dataset.k === s.sfondo));
 }
 function sfondo(file, nome, testo, img) {
@@ -950,6 +1113,65 @@ async function registra(disegna, durata) {
   await new Promise(ok => { const id = setInterval(() => { const t = (performance.now() - via) / 1000; if (t >= durata) { clearInterval(id); ok(); return; } disegna(g, t, c); carico = `Preparo il video: ${Math.round(t / durata * 100)}%`; if (pagina === "schermo") mostraSchermo(); }, 33); });
   r.stop(); await fine;
   return new Blob(pezzi, {type: "video/mp4"});
+}
+/* Lo sfondo DOKU: neon.mp4 dice quanto colore (sopra) e quanto bianco (sotto) c'è in ogni punto; i colori sono quelli delle luci. Copia di film_neon.py */
+let neonFoto = null, neonFermo = 0;
+function neonCampo(s, t) {
+  const N = 240, c = pulita(s.colori, s.effetto), T = 14, M = .9, pieno = ["wave", "arcobaleno"].includes(s.effetto), out = [];
+  for (let i = 0; i < N; i++) {
+    const p = i / (N - 1); let q = uno(s.effetto, c, s.velocita, p, t, i);
+    if (t < M) { const d = uno(s.effetto, c, s.velocita, p, t + T, i); q = q.map((x, j) => x * t / M + d[j] * (1 - t / M)); }
+    if (!pieno) { const u = p * (s.colori.length - 1), a = Math.min(Math.floor(u), Math.max(0, s.colori.length - 2)), f = u - a, k = .42 * (1 - Math.min(255, Math.max(...q)) / 255), x = s.colori[a], y = s.colori[a + 1] || x; q = q.map((v, j) => v + (x[j] + (y[j] - x[j]) * f * f * (3 - 2 * f)) * k); }
+    out.push(q);
+  }
+  return out;
+}
+function neonDisegna(g, W, H, v, vw, vh, s, t, tl) {      // colore * campo, poi sopra il bianco del tubo
+  const campo = neonCampo(s, t);
+  for (const [n, y, f] of [[0, 0, c => c], [1, vh / 2, c => { const m = Math.max(...c); return c.map(x => (x * .45 + m * .55) * .9); }]]) {
+    const [c, q] = tl[n], im = tl[2][1].createImageData(240, 1); campo.forEach((r, i) => im.data.set([...f(r), 255], i * 4)); tl[2][1].putImageData(im, 0, 0);
+    q.globalCompositeOperation = "source-over"; q.drawImage(v, 0, y, vw, vh / 2, 0, 0, W, H);
+    q.globalCompositeOperation = "multiply"; q.drawImage(tl[2][0], 0, 0, 240, 1, 0, 0, W, H);
+  }
+  g.globalCompositeOperation = "source-over"; g.fillStyle = "#060606"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "lighter"; g.drawImage(tl[0][0], 0, 0); g.drawImage(tl[1][0], 0, 0); g.globalCompositeOperation = "source-over";
+}
+const neonTele = (W, H) => [tela(W, H), tela(W, H), tela(240, 1)];
+const neonMiniFatte = {};
+function neonMini(s) {
+  if (!neonFoto) return ""; const k = JSON.stringify([s.effetto, s.colori]); if (neonMiniFatte[k]) return neonMiniFatte[k];
+  const [c, g] = tela(336, 162); neonDisegna(g, 336, 162, neonFoto, neonFoto.width, neonFoto.height, s, 5, neonTele(336, 162)); return neonMiniFatte[k] = c.toDataURL("image/jpeg", .85);
+}
+async function neonVideo() { const v = el("video", {muted: true, src: "neon.mp4", playsInline: true, loop: true, preload: "auto"}); await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(Error("neon")); }); return v; }
+async function spedisci(blob, avanti) {       // a pezzi: il ponte non regge file interi
+  const P = 1.5e6; for (let i = 0; i < blob.size; i += P) {
+    const b = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(blob.slice(i, i + P)); });
+    if (!await api.schermo_carica(b, i === 0)) throw Error("grande"); if (avanti) avanti(Math.min(1, (i + P) / blob.size)); }
+}
+async function neonFai(s, ancora) {           // 14 secondi: si registra mentre va
+  const v = await neonVideo(), [c, g] = tela(1920, 926), tl = neonTele(1920, 926), tipo = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.42E028", "video/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+  if (!tipo) throw Error("mp4");
+  await v.play(); neonDisegna(g, 1920, 926, v, v.videoWidth, v.videoHeight, s, v.currentTime, tl);
+  const r = new MediaRecorder(c.captureStream(30), {mimeType: tipo, videoBitsPerSecond: 4e6}), pezzi = [], fine = new Promise((ok, no) => { r.onstop = ok; r.onerror = no; });
+  r.ondataavailable = e => pezzi.push(e.data); const via = performance.now(), da = v.currentTime; let buono = true; r.start();
+  await new Promise(ok => { const id = setInterval(() => {
+    const t = (performance.now() - via) / 1000; buono = ancora(); if (t >= 14 || !buono) { clearInterval(id); return ok(); }
+    neonDisegna(g, 1920, 926, v, v.videoWidth, v.videoHeight, s, (da + t) % 14, tl); }, 33); });
+  r.stop(); await fine; v.pause(); v.removeAttribute("src"); v.load();
+  return buono ? new Blob(pezzi, {type: "video/mp4"}) : null;
+}
+async function guardaNeon() {                 // se la scena è sua, prepara lo sfondo dopo 3 secondi che non la tocca
+  try { const v = await neonVideo(); v.currentTime = 5; await new Promise(ok => v.onseeked = ok); neonFoto = await createImageBitmap(v); mostra(); } catch { return; }
+  for (let era = ""; ; await pausa(1000)) {
+    if (carico || document.hidden || !S.schermo.attivo || S.schermo.sfondo !== "scena" || Date.now() < neonFermo) continue;
+    const m = await api.schermo_neon().catch(() => null); if (!m) { era = ""; continue; }
+    if (m.chiave !== era) { era = m.chiave; await pausa(2000); continue; }
+    try {
+      const firma = () => JSON.stringify([S.scena.effetto, S.scena.colori, S.scena.velocita]), f0 = firma(), b = await neonFai(m.scena, () => firma() === f0 && !document.hidden && !carico);
+      if (b && !carico) { await spedisci(b); await api.schermo_neon_fatto(m.chiave); }
+    } catch { neonFermo = Date.now() + 60000; }
+    era = "";
+  }
 }
 async function prepara(f) {
   const url = URL.createObjectURL(f), [pic, pg] = tela(336, 162); let blob, tipo = "mp4";
@@ -1019,7 +1241,11 @@ function vetri() {
 /* ---- comandi ---- */
 $("csCollega").onclick = async () => { S = await api.cs2_collega(true); mostra(); if (S.cs2.collegato) toast("CS2 collegato. Se il gioco è aperto, riavvialo"); };
 $("csScollega").onclick = async () => { S = await api.cs2_collega(false); mostra(); toast("CS2 scollegato"); };
-$("csFinta").onclick = () => { const si = !S.cs2.finta; api.cs2_finta(si); S.cs2.finta = si; if (si) S.acceso = S.cs2.comanda = true; mostra(); };
+$("csFinta").onclick = () => { const si = !S.cs2.finta; api.cs2_finta(si); S.cs2.finta = si; if (si) S.acceso = S.gioco = true; mostra(); };
+$("gtVia").onclick = () => { S.gta.attivo = !S.gta.attivo; api.gta_imposta("attivo", S.gta.attivo); mostra(); toast(S.gta.attivo ? "Le luci seguiranno GTA VI" : "DOKU non guarda più lo schermo"); };
+$("gtTutti").onclick = () => { const si = !S.gta.tutti; api.gta_tutti(si); S.gta.tutti = si; if (si) S.acceso = S.gioco = true; mostra(); };
+$("gtDove").onchange = e => { S.gta.dove = +e.target.value; api.gta_imposta("dove", S.gta.dove); };
+$("gtMorbido").onchange = e => { S.gta.morbido = e.target.checked; api.gta_imposta("morbido", e.target.checked); };
 for (const [id, k] of [["csAttivo", "attivo"], ["csMorbido", "morbido"]]) $(id).onchange = e => { S.cs2[k] = e.target.checked; manda("cs2_imposta", k, e.target.checked); mostra(); };
 $("intro").onchange = e => { S.entrata = e.target.checked; api.entrata(S.entrata); };
 $("rapporto").onclick = async () => {
@@ -1140,7 +1366,7 @@ $("rivedi").onclick = () => entrata();
 $("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);
 $("lum").oninput = e => { S.luminosita = e.target.value / 100; manda("luminosita", S.luminosita); mostra(); };
 $("vel").oninput = e => accendi({...S.scena, velocita: aVel(+e.target.value)}, {tieni: true});
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") { vediMouse(); vediTuya(); } });
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") { vediMouse(); vediTuya(); } if (pagina === "mappa") vediMappa(); });
 document.querySelector("nav").onkeydown = e => { const t = [...document.querySelectorAll("nav button")], i = t.indexOf(document.activeElement), d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d && i >= 0) { const b = t[(i + d + t.length) % t.length]; b.focus(); b.click(); } };
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => api.finestra(b.dataset.f));
 $("sincro").onclick = async () => {
@@ -1250,7 +1476,7 @@ async function parti() {
   S = await api.stato(); tinta(); costruisci(); costruisciMusica(); vetri(); mostra(); requestAnimationFrame(giro); gioco();
   const daFare = await api.guida_da_fare(); if (daFare) novita.poi = () => guida(daFare);
   if (S.entrata && !calmo.matches) { entrata.poi = premio; entrata(); } else { document.body.classList.remove("attesa"); premio(); }
-  effettiCs(await api.cs2_effetti()); effettiMusica(); api.schermo_mini().then(m => { miniSc = m; mostra(); }); guardaSchermo(); guardaGiri();
+  effettiGioco("csEff", id => api.cs2_prova(id), await api.cs2_effetti()); effettiGioco("gtEff", id => api.gta_prova(id), await api.gta_effetti()); effettiMusica(); api.schermo_mini().then(m => { miniSc = m; mostra(); }); guardaSchermo(); guardaGiri(); guardaNeon();
   versione(); setInterval(versione, 15000);
   setInterval(async () => { if (document.hidden || inAttesa()) return; const n = await api.stato(); if (!inAttesa()) { S = n; mostra(); } }, 1000);
 }

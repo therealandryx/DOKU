@@ -1,5 +1,6 @@
 """Solo per sviluppo: l'interfaccia nel browser (http://127.0.0.1:8791), col motore vero ma senza toccare le luci."""
 import json
+import sys
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,7 +13,10 @@ import motore
 
 USB, ADB = finto_schermo.monta()
 finto_mouse.monta()
-finta_striscia.Striscia()
+try:
+    finta_striscia.Striscia()
+except OSError:                                          # un'altra pagina di prova è già aperta
+    pass
 motore.tuya.cerca, motore.tuya.porte = lambda solo=None, secondi=8: {}, lambda reti=None: ["127.0.0.1"]
 motore.schermo.giri.permesso = finto_schermo.PermessoFinto()      # mai il permesso vero
 motore.schermo.giri.FILE = motore.schermo.giri.permesso.file
@@ -64,6 +68,8 @@ class Pagina(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def do_GET(self):
+        if self.path == "/neon.mp4":
+            return self._manda((motore.QUI / "ui" / "neon.mp4").read_bytes(), "video/mp4")
         if self.path in ("/creatore.webp", "/scimmia.webp"):
             f = motore.QUI / "ui" / self.path[1:]
             return self._manda(f.read_bytes() if f.is_file() else b"", "image/webp")
@@ -79,4 +85,4 @@ class Pagina(BaseHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("127.0.0.1", 8791), Pagina).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8791), Pagina).serve_forever()

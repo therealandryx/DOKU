@@ -26,11 +26,13 @@ import hid                                               # qui in cima: alla chi
 PRODOTTO, MARCHE = 0x1C76, (0x0B05, 0x1C75)              # la marca cambia con la versione del firmware, il prodotto no
 PEZZO = 1024                                             # un messaggio più lungo viene buttato via senza dirlo
 CARTELLA = "/sdcard/pcMedia/"
+NEON = "scena"                                           # lo sfondo DOKU al neon, che prende i colori della scena
 FABBRICA = [f"RYUO_IV_HW_Info_0{i}.mp4" for i in range(1, 6)]
 SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization", *giri.VOCI)
-BASE = {"attivo": False, "sfondo": FABBRICA[0], "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
+BASE = {"attivo": False, "sfondo": NEON, "neon": True, "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
         "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
+NEONI = re.compile(r"doku_neon[0-9a-f]{10}\.mp4")
 FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
 INFO = re.compile(r"doku_info_[0-9a-f]{6}\.jar")             # il programmino che scrive le info, in info/
 TEMP = "/data/local/tmp/"
@@ -40,13 +42,15 @@ QUANTI = 12
 
 def pulisci(s):
     """Impostazioni valide qualunque cosa arrivi."""
-    s = {**BASE, **(s if isinstance(s, dict) else {})}
+    s = {**BASE, "neon": False, **(s if isinstance(s, dict) else {})}
+    if not s["neon"] and s["sfondo"] == FABBRICA[0]:     # chi non aveva mai scelto uno sfondo trova quello nuovo, una volta sola
+        s["sfondo"] = NEON
     miei = [{"file": m["file"], "nome": str(m.get("nome") or "Il tuo sfondo")[:40], "pulito": bool(m.get("pulito"))} for m in (s["miei"] or [])
             if isinstance(m, dict) and MIO.fullmatch(str(m.get("file")))][:QUANTI]
     scritte = [x if x in SCRITTE else "" for x in (s["scritte"] if isinstance(s["scritte"], list) else BASE["scritte"])][:6]
     colore = lambda k: s[k].lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", str(s[k])) else BASE[k]
-    return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
-            "sfondo": s["sfondo"] if s["sfondo"] in FABBRICA or s["sfondo"] in [m["file"] for m in miei] else FABBRICA[0],
+    return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "neon": True, "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
+            "sfondo": s["sfondo"] if s["sfondo"] in (NEON, *FABBRICA) or s["sfondo"] in [m["file"] for m in miei] else NEON,
             **{k: s[k] if type(s[k]) is int and -1 <= s[k] < 7 else -1 for k in ("pompa", "ventole")},
             "titoli": colore("titoli"), "valori": colore("valori"), "luce": max(5, min(100, int(s["luce"]))) if isinstance(s["luce"], (int, float)) else 85,
             "fuso": s["fuso"] if re.fullmatch(r"[A-Za-z_+\-0-9/]{1,40}", str(s["fuso"])) else BASE["fuso"]}
@@ -225,7 +229,7 @@ class Adb:
         return b[i:]
 
     def metti(self, nome, dati):
-        assert MIO.fullmatch(nome) or FILM.fullmatch(nome) or INFO.fullmatch(nome)
+        assert any(x.fullmatch(nome) for x in (MIO, FILM, INFO, NEONI))
         with self._schermo() as s:
             s.settimeout(60)
             self._chiedi(s, "sync:")
@@ -240,7 +244,7 @@ class Adb:
                 raise OSError("copia: " + self._tanti(s, n).decode("utf-8", "replace")[:100])
 
     def togli(self, nome):
-        assert MIO.fullmatch(nome) or FILM.fullmatch(nome)
+        assert any(x.fullmatch(nome) for x in (MIO, FILM, NEONI))
         self.esegui(f"rm -f {CARTELLA}{nome}")
 
     def ci_sono(self):
@@ -377,6 +381,13 @@ class Schermo:
         self.lock = threading.Lock()
         self.cs2 = lambda: None                          # chi dà i dati della partita
         self._cs = None
+        self.scena = lambda: None                        # la scena delle luci: ne prende i colori lo sfondo DOKU
+        try:
+            self._neon = json.loads((film / "neon" / "scene.json").read_text("utf-8"))      # {chiave: video già colorato}
+        except (OSError, ValueError):
+            self._neon = {}
+        self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
+        self._neon_vuole = ("", 0.0)
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
         atexit.register(self.chiudi)                     # chiudere la libreria USB mentre il filo cerca fa cadere il programma
@@ -437,13 +448,79 @@ class Schermo:
             return
         with self.lock:
             self.imp["miei"][:] = [m for m in self.imp["miei"] if m["file"] != file]
-        self.imposta({"sfondo": FABBRICA[0]} if self.imp["sfondo"] == file else {})
+        self.imposta({"sfondo": NEON} if self.imp["sfondo"] == file else {})
         for f in (self.casa / file, self.casa / f"{file}.mini"):
             f.unlink(missing_ok=True)
         try:
             self.adb.togli(file)
         except (OSError, subprocess.SubprocessError):
             pass                                         # resta un file inutile sul dissipatore, nient'altro
+
+    # ---- lo sfondo DOKU: un video per ogni scena. Quelli delle scene pronte sono in film/neon, gli altri li disegna la finestra
+    @staticmethod
+    def chiave(s):
+        return hashlib.sha1(json.dumps([s["effetto"], s["colori"], f"{s['velocita']:.2f}"], separators=(",", ":")).encode()).hexdigest()[:10]
+
+    def _neon_file(self, k):
+        f = self.film / "neon" / self._neon[k] if k in self._neon else self.casa / f"doku_neon{k}.mp4"
+        return f if f.is_file() else None
+
+    def neon_manca(self):
+        """La scena di adesso, se il suo sfondo va ancora disegnato: {"chiave", "scena"}."""
+        s = self.scena()
+        if not s or not self.collegato or self.imp["sfondo"] != NEON or self._cs is not None:
+            return None
+        k = self.chiave(s)
+        return None if self._neon_file(k) else {"chiave": k, "scena": s}
+
+    def neon_fatto(self, k):
+        """Il video appena caricato è quello della scena k."""
+        dati, self._carico = bytes(self._carico), bytearray()
+        if not re.fullmatch(r"[0-9a-f]{10}", str(k)) or dati[4:8] != b"ftyp":
+            return False
+        self.casa.mkdir(parents=True, exist_ok=True)
+        (self.casa / f"doku_neon{k}.mp4").write_bytes(dati)
+        vecchi = sorted(self.casa.glob("doku_neon*.mp4"), key=lambda f: f.stat().st_mtime)[:-8]      # ne tengo otto
+        for f in vecchi:
+            f.unlink(missing_ok=True)
+            self._neon_su.discard(f.name)
+            try:
+                self.adb.togli(f.name)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        self._sveglia.set()
+        return True
+
+    def _neon_copia(self, k, file):
+        nome = f"doku_neon{k}.mp4"
+        try:
+            if nome not in self._neon_su:                 # anche se c'è già: l'ultima copia può essersi interrotta a metà
+                self.adb.metti(nome, file.read_bytes())
+            self._neon_su.add(nome)
+            self._neon_ora = nome
+            if self.imp["sfondo"] == NEON:
+                self._fai.add("tutto")
+        except (OSError, subprocess.SubprocessError) as e:
+            self.errore = str(e)[:120]
+            time.sleep(4)
+        self._neon_filo = None
+
+    def _giro_neon(self):
+        """Quando la scena resta ferma per un secondo e mezzo, lo sfondo prende i suoi colori."""
+        s = self.scena() if self.imp["sfondo"] == NEON else None
+        if not s:
+            return
+        k, ora = self.chiave(s), time.monotonic()
+        if k != self._neon_vuole[0]:
+            self._neon_vuole = (k, ora)
+        nome, file = f"doku_neon{k}.mp4", self._neon_file(k)
+        if nome == self._neon_ora or not file or self._neon_filo or self._neon_ora and ora - self._neon_vuole[1] < 1.5:
+            return
+        self._neon_filo = threading.Thread(target=self._neon_copia, args=(k, file), daemon=True)
+        self._neon_filo.start()
+
+    def _sfondo(self):
+        return (self._neon_ora or FABBRICA[0]) if self.imp["sfondo"] == NEON else self.imp["sfondo"]
 
     def mini(self):
         v = {}
@@ -453,7 +530,7 @@ class Schermo:
         return v
 
     def stato(self):
-        return {**{k: v for k, v in self.imp.items() if k != "fuso"}, "in_cs2": self._cs is not None, "film": [len(self.pronti), self.quanti], "film_errore": self.errore_cs2, "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA, "giri": self.giri.stato(self.imp)}
+        return {**{k: v for k, v in self.imp.items() if k != "fuso"}, "in_cs2": self._cs is not None, "film": [len(self.pronti), self.quanti], "film_errore": self.errore_cs2, "neon_manca": bool(self.neon_manca()), "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA, "giri": self.giri.stato(self.imp)}
 
     def righe(self):
         """Per il rapporto."""
@@ -544,7 +621,7 @@ class Schermo:
         if self.info.mostra(caselle):                    # le disegniamo noi: via quelle del dissipatore
             testi = [""] * 6
         ora = time.monotonic()
-        file = self.pronti.get(film) or self.pronti.get("ct") or self.imp["sfondo"]
+        file = self.pronti.get(film) or self.pronti.get("ct") or self._sfondo()
         cs = self._cs = self._cs or {"file": None, "testi": None, "quando": 0.0}
         # cambiare animazione costa un secondo e mezzo: non più di una volta ogni 4, ma la bomba non aspetta
         if file != cs["file"] and (film == "bomba" or ora - cs["quando"] > 4):
@@ -559,7 +636,7 @@ class Schermo:
     def _tutto(self):
         i = self.imp
         return {"temperature": "Celsius", "waterBlockScreen": {"enable": True, "displayInSleep": True, "brightness": i["luce"], "id": {
-            **self._scritte(), "screenMode": "Full Screen", "playMode": "Single", "media": [i["sfondo"]], "timeZone": i["fuso"]}},
+            **self._scritte(), "screenMode": "Full Screen", "playMode": "Single", "media": [self._sfondo()], "timeZone": i["fuso"]}},
             "spec": {"cpu": self.sens.cpu, "gpu": self.sens.nome}}
 
     def _rimetti(self):
@@ -615,11 +692,13 @@ class Schermo:
                             self._manda("conn")
                             time.sleep(0.4)
                             self._fai, self._cs, self.pronti = {"tutto"}, None, {}
+                            self._neon_ora, self._neon_su = "", set()
                             self._togli_orfani()
                 elif not self.imp["attivo"]:
                     self._chiudi(True)
                 if self.h:
                     rpm = self.giri.leggi(self.imp)
+                    self._giro_neon()
                     if rpm.keys() != self._rpm.keys():
                         self._fai.add("scritte")
                     self._rpm = rpm

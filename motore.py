@@ -16,6 +16,8 @@ from openrgb.orgb import Device
 from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 
 import cs2
+import gta6
+import mappa
 import govee
 import bolt
 import msi
@@ -41,7 +43,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
@@ -82,6 +84,21 @@ def posizioni(dev):
     return np.asarray(pos, float), np.asarray(ypos, float), alto
 
 
+def parti(dev):
+    """Le prese di una scheda madre, ognuna con le sue ventole o strisce. Vuoto se è una luce sola."""
+    v, da, visti = [], 0, {}
+    for z in dev.zones:
+        n = len(z.leds)
+        if n and z.type == ZoneType.SINGLE and v and v[-1][3]:
+            v[-1][2] += n
+        elif n:
+            nome = "LED della scheda" if z.type == ZoneType.SINGLE else z.name.strip() or "Presa"
+            visti[nome] = k = visti.get(nome, 0) + 1
+            v.append([f"{nome} ({k})" if k > 1 else nome, da, n, z.type == ZoneType.SINGLE])
+        da += n
+    return [tuple(x[:3]) for x in v] if len(v) > 1 and prese(dev) else []
+
+
 def _exe():
     for p in (APP / "OpenRGB", Path(r"C:\Program Files\OpenRGB")):
         trovato = next(p.rglob("OpenRGB.exe"), None) if p.is_dir() else None
@@ -119,6 +136,8 @@ class Luce:
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
         self.y, self.alto, self._verso = None, 0.0, (None, None)      # solo se i LED stanno su più righe
         self.scheda, self.eff = None, None               # la scheda MSI che sa muovere da sola i suoi LED, e l'effetto che sta facendo
+        self.parti = []                                  # [(nome, primo LED, quanti)] se ha più prese: sulla mappa stanno in posti diversi
+        self.parte = None                                # lampeggia solo questa: (primo LED, quanti)
         self.insieme = False                             # l'onda di "Sincronizza le luci" si vede anche con l'animazione spenta
 
 
@@ -168,11 +187,15 @@ class Motore:
         self.imp["scena"] = pulisci(self.imp["scena"])
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
         self.imp["tuya"] = tuya.pulisci(self.imp["tuya"])
+        self.imp["mappa"], self._proiezione = mappa.pulisci(self.imp["mappa"]), (None, {}, {})
+        self.imp["mouse_dpi"] = bolt.pulisci_dpi(self.imp["mouse_dpi"])
         self.imp["mouse"] = bolt.pulisci(self.imp["mouse"])   # la luce che aveva il mouse Fnatic prima di DOKU
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
         self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film", QUI / "info" / "doku_info.jar")
+        g = self.imp["gta"] if isinstance(self.imp["gta"], dict) else {}
+        self.imp["gta"] = {"attivo": g.get("attivo") is True, "morbido": g.get("morbido") is True, "dove": g["dove"] if g.get("dove") in range(-1, 9) else -1}
         nuovo = not self.imp["cs2"]["token"]
         if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
             self.imp["cs2"]["token"] = secrets.token_hex(12)
@@ -187,8 +210,11 @@ class Motore:
         if msi.scheda():
             msi.scheda().cambia(max(0, self.imp["msi"] or 0))
         self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
-        self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
-        self.schermo.cs2 = self.cs2.per_schermo
+        self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = il gioco
+        self.gta = gta6.Gta6(self.imp["gta"])
+        self.gioco = "cs2"                               # quale dei due comanda, o ha comandato per ultimo
+        self.schermo.cs2 = lambda: self.cs2.per_schermo() or self.gta.per_schermo()
+        self.schermo.scena = lambda: self.imp["scena"]
         if nuovo:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)
@@ -245,6 +271,37 @@ class Motore:
             if isinstance(dati.get("punti"), dict):
                 d["punti"] = punti(d, dati["punti"])
         self.salva()
+
+    def mappa_metti(self, id, d):
+        with self.lock:
+            m, p = self.imp["mappa"], mappa._posto(d)
+            if not p:
+                return
+            prima = not m["posti"]
+            self.imp["mappa"] = {**m, "attiva": m["attiva"] or prima, "posti": {**m["posti"], str(id): p}}      # la prima volta si accende da sola
+        self.salva()
+
+    def mappa_usa(self, attiva=None, angolo=None, ordina=False):
+        with self.lock:
+            m = self.imp["mappa"]
+            self.imp["mappa"] = {"attiva": m["attiva"] if attiva is None else bool(attiva), "angolo": m["angolo"] if angolo is None else int(angolo) % 360, "posti": {} if ordina else m["posti"]}
+        self.salva()
+
+    def mappa_pezzi(self):
+        with self.lock:
+            return mappa.pezzi(self.luci(), bool(self.segui))
+
+    def _mappa(self):
+        """({luce: posizione dei LED sulla mappa}, {luce: pezzo}), vuoti se la mappa è spenta."""
+        m = self.imp["mappa"]
+        if not m["attiva"]:
+            return {}, {}
+        luci = self.luci()
+        chiave = (m, *((l, len(l.pos)) for l in luci), bool(self.segui))
+        if self._proiezione[0] != chiave:
+            v = mappa.pezzi(luci, bool(self.segui))
+            self._proiezione = (chiave, mappa.proietta(m, v), {p["luce"]: p for p in v})
+        return self._proiezione[1:]
 
     # ---------- luci ----------
     def luci(self):
@@ -497,6 +554,7 @@ class Motore:
                                {DeviceType.GPU: "gpu", DeviceType.DRAM: "ram", DeviceType.MOTHERBOARD: "madre"}.get(dev.type, ""))
             if alto:
                 nuove[nome].y, nuove[nome].alto = y, alto
+            nuove[nome].parti = parti(dev)
             nuove[nome].modi, nuove[nome].scheda = msi.MODI if gpu else 1, gpu
         with self.lock:                                  # mai a metà di un fotogramma
             vecchio, self.client, self.orgb = self.client, client, nuove
@@ -586,15 +644,28 @@ class Motore:
             self.segui = bolt.Segui(self._mouse_colore)
             self.segui.start()
 
+    def mouse_da_solo(self, fai):
+        """Mentre segue le luci il mouse è occupato: smette un momento, fa, e riprende."""
+        s = self.segui
+        if s:
+            s.fermare()
+        try:
+            return fai()
+        finally:
+            if s and self.segui is s and not s.guasto:
+                self.segui = bolt.Segui(self._mouse_colore)
+                self.segui.start()
+
     def _mouse_colore(self):
         with self.lock:
-            return [int(x) for x in self._tinta(self.uno(time.time()), self.livello * self.imp["luminosita"])[0]]
+            return [int(x) for x in self._tinta(self.uno(time.time(), self._mappa()[0].get("mouse")), self.livello * self.imp["luminosita"])[0]]
 
-    def uno(self, ora):
+    def uno(self, ora, dove=None):
         """Il colore per una luce con un punto solo (le schede video MSI). Dalla scena prende il centro, così le onde ci passano sopra
         a tempo con le altre luci: la media di un'onda resta quasi ferma. Musica e CS2 invece li riassume tutti."""
         largo = np.linspace(0, 1, 9)
-        return self.tutto(largo, ora, np.linspace(0.4, 0.6, 9)).mean(axis=0, keepdims=True)
+        c = 0.5 if dove is None else min(0.9, max(0.1, float(np.mean(dove))))      # sulla mappa: il punto dove sta
+        return self.tutto(largo, ora, np.linspace(c - 0.1, c + 0.1, 9)).mean(axis=0, keepdims=True)
 
     def mossa(self, p):
         """L'effetto che la scheda video deve muovere da sola: (effetto, tre colori, veloce, contrario), o None se comanda DOKU."""
@@ -610,13 +681,20 @@ class Motore:
         return MOSSE[s["effetto"]], c, s["forza"], s["velocita"] >= 1, False
 
     def tutto(self, pos, ora, scena=None):
-        """La scena, la musica oppure CS2 (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
+        """La scena, la musica oppure il gioco (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
         col = self.colori(pos if scena is None else scena, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
         if self.peso_m > 0 and self.peso < 1:
             col = col * (1 - self.peso_m) + self.musica.colori(pos) * self.peso_m
         if self.peso > 0:
-            col = col * (1 - self.peso) + self.cs2.colori(pos, self.imp["cs2"]["morbido"]) * self.peso
+            col = col * (1 - self.peso) + getattr(self, self.gioco).colori(pos, self.imp[self.gioco]["morbido"]) * self.peso
         return col
+
+    def gioca(self):
+        """Comanda un gioco? Se comandano tutti e due (una prova) resta quello di adesso."""
+        su = [g for g in ("cs2", "gta") if getattr(self, g).comanda(self.imp[g]["attivo"])]
+        if su and self.gioco not in su:
+            self.gioco = su[0]
+        return bool(su)
 
     @staticmethod
     def entrata(col, pos, e):
@@ -649,17 +727,20 @@ class Motore:
         ora, m = time.time(), time.monotonic()
         meta = 1.0 if self.imp["acceso"] else 0.0
         self.livello += np.clip(meta - self.livello, -0.1, 0.1)
-        self.peso = min(1.0, max(0.0, self.peso + (0.12 if self.cs2.comanda(self.imp["cs2"]["attivo"]) else -0.06)))
+        self.peso = min(1.0, max(0.0, self.peso + (0.12 if self.gioca() else -0.06)))
         suona = self.imp["acceso"] and self.imp["musica"]["attiva"]
         self.musica.aggiorna(suona)
         self.peso_m = min(1.0, max(0.0, self.peso_m + (0.08 if suona else -0.08)))
         with self.lock:
+            dove, suoi = self._mappa()
             for l in self.luci():
                 if not len(l.pos) or m - l.quando < (0 if l.scheda else 1 / l.fps) - 0.005:
                     continue
                 d = self.imp["dispositivi"].get(l.id, {})
                 p = punti(d) if l.scheda else PUNTI
                 mossa = self.mossa(p) if l.scheda else None
+                if mossa and l.id in suoi and p["effetto"] == "doku" and mossa[0] == "onda":
+                    mossa = (*mossa[:4], mappa.contraria(self.imp["mappa"], suoi[l.id]))
                 if mossa and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
                     forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0) * mossa[2]))
                     e = (mossa[0], self._tinta(mossa[1], 1.0).astype(int).tolist(), forza, *mossa[3:])
@@ -673,7 +754,7 @@ class Motore:
                         c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
                     else:
                         k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
-                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora + (l.scheda.ritardo if l.scheda else 0))
+                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora + (l.scheda.ritardo if l.scheda else 0), dove.get(l.id))
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
@@ -682,8 +763,10 @@ class Motore:
                 elif m < l.lampo:                        # "Quale è?": tre bagliori bianchi
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
                     rgb = np.full((len(l.pos), 3), int(255 * b))
+                    if l.parte:
+                        rgb[:l.parte[0]] = rgb[sum(l.parte):] = 0
                 else:
-                    pos = l.verso(angolo(d))
+                    pos = dove[l.id] if l.id in dove else l.verso(angolo(d))
                     k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
                     col = self.tutto(pos, ora)
                     if m - l.nata < 1.6 and (self.imp["entrata"] or l.insieme):
@@ -750,7 +833,7 @@ class Motore:
             i = self.imp
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
-                    "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
+                    "entrata": i["entrata"], "mappa": i["mappa"]["attiva"], "aggiorna": i["aggiorna"], "gioco": self.gioca(), "gta": self.gta.stato(), "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
                     "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,

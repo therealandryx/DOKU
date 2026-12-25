@@ -11,8 +11,10 @@ import webview
 import aggiorna
 import bolt
 import cs2
+import gta6
 import finestra
 import giri
+import mappa
 import msi
 import musica
 import permesso
@@ -42,7 +44,7 @@ class Api:
 
     def rapporto(self):
         ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe(),
-                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"]))
+                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"], [self._m.gta.riga()]))
         if ok:
             ram.apri_discord()
         return ok
@@ -134,9 +136,19 @@ class Api:
     def regola(self, id, dati):
         self._m.regola(id, dati)
 
-    def lampeggia(self, id, si=True):
+    def mappa(self):
+        return mappa.da_mostrare(self._m.imp["mappa"], self._m.mappa_pezzi())
+
+    def mappa_metti(self, id, d):
+        self._m.mappa_metti(id, d)
+
+    def mappa_usa(self, attiva=None, angolo=None, ordina=False):
+        self._m.mappa_usa(attiva, angolo, ordina)
+
+    def lampeggia(self, id, si=True, da=0, n=0):
         for l in self._m.luci():
             if l.id == id:
+                l.parte = (int(da), int(n)) if n else None
                 l.lampo = time.monotonic() + (6 if l.lenta else 2.4) if si else 0.0
                 l.quando = 0.0
 
@@ -163,6 +175,30 @@ class Api:
 
     def mouse_rimetti(self):
         return self._mouse(lambda: self._mouse_ricorda(bolt.rimetti(self._m.imp["mouse"])))
+
+    def mouse_leggi(self):
+        """Profilo in uso e DPI dei quattro profili, o {"errore"}."""
+        return self._mouse_sensore(lambda: None)
+
+    def mouse_profilo(self, p):
+        return self._mouse_sensore(lambda: bolt.cambia_profilo(p))
+
+    def mouse_dpi(self, p, dpi):
+        """Salva i DPI di un profilo nella memoria del mouse. dpi None = quelli che aveva prima di DOKU."""
+        return self._mouse_sensore(lambda: bolt.metti_dpi(p, dpi, self._m.imp["mouse_dpi"], self._mouse_ricorda_dpi))
+
+    def _mouse_sensore(self, fai):
+        def tutto():
+            fai()
+            return bolt.leggi()
+        try:
+            return {**self._m.mouse_da_solo(tutto), "cambiati": [int(p) for p in self._m.imp["mouse_dpi"]]}
+        except bolt.Guaio as e:
+            return {"errore": str(e)}
+
+    def _mouse_ricorda_dpi(self, prima):
+        self._m.imp["mouse_dpi"] = prima
+        self._m.salva()
 
     def _mouse(self, fai):
         if self._m.segui:                                # tiene il mouse occupato, e la luce salvata non si vedrebbe
@@ -244,12 +280,13 @@ class Api:
         return cs2.anteprime()
 
     def cs2_vivo(self):
-        """I colori di adesso, per la striscia in alto (solo mentre comanda CS2)."""
+        """I colori di adesso, per la striscia in alto (solo mentre comanda un gioco)."""
         m = self._m
-        titolo, testo = m.cs2.titoli()
+        gioca = m.gioca()
+        titolo, testo = getattr(m, m.gioco).titoli()
         col = m.tutto(np.linspace(0, 1, 64), time.time())
         return {"titolo": titolo, "testo": testo, "col": np.clip(col, 0, 255).astype(int).ravel().tolist(),
-                "comanda": m.cs2.comanda(m.imp["cs2"]["attivo"])}
+                "comanda": gioca, "gta": m.gta.stato()}
 
     # ---------- Musica ----------
     def musica_effetti(self):
@@ -269,7 +306,7 @@ class Api:
         m = self._m
         titolo, testo = m.musica.titoli()
         return {"titolo": titolo, "testo": testo, "col": np.clip(m.tutto(np.linspace(0, 1, 64), time.time()), 0, 255).astype(int).ravel().tolist(),
-                "livelli": [round(float(x), 3) for x in m.musica.an.liv], "uscite": m.musica.uscite, "comanda": m.cs2.comanda(m.imp["cs2"]["attivo"])}
+                "livelli": [round(float(x), 3) for x in m.musica.an.liv], "uscite": m.musica.uscite, "comanda": m.gioca()}
 
     # ---------- Schermo del dissipatore ----------
     def schermo_vista(self):
@@ -308,6 +345,12 @@ class Api:
         self._m.salva()
         return errore
 
+    def schermo_neon(self):
+        return self._m.schermo.neon_manca()
+
+    def schermo_neon_fatto(self, chiave):
+        return self._m.schermo.neon_fatto(chiave)
+
     def schermo_elimina(self, file):
         self._m.schermo.elimina(file)
         self._m.salva()
@@ -321,13 +364,39 @@ class Api:
             self._m.imp["cs2"][k] = bool(si)
             self._m.salva()
 
+    # ---------- GTA VI ----------
+    def gta_effetti(self):
+        return gta6.anteprime()
+
+    def gta_imposta(self, k, v):
+        g = self._m.imp["gta"]
+        if k in ("attivo", "morbido"):
+            g[k] = bool(v)
+        elif k == "dove" and v in range(-1, 9):
+            g[k] = v
+        self._m.salva()
+        self._m.gta.attiva()
+
+    def gta_prova(self, id):
+        self._m.imp["acceso"] = True
+        self._m.cs2.finta_ferma()
+        self._m.gta.prova(id)
+
+    def gta_tutti(self, si):
+        if si:
+            self._m.imp["acceso"] = True
+            self._m.cs2.finta_ferma()
+        self._m.gta.prova_tutti(bool(si))
+
     def cs2_prova(self, id):
         self._m.imp["acceso"] = True
+        self._m.gta.prova_tutti(False)
         self._m.cs2.prova(id)
 
     def cs2_finta(self, si):
         if si:
             self._m.imp["acceso"] = True
+            self._m.gta.prova_tutti(False)
         self._m.cs2.finta_avvia() if si else self._m.cs2.finta_ferma()
 
     def finestra(self, cosa):

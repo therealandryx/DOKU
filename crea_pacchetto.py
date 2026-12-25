@@ -17,7 +17,7 @@ RUNTIME = ("msvcp140", "msvcp140_1", "msvcp140_2", "msvcp140_codecvt_ids", "vcru
 with tempfile.TemporaryDirectory() as t:
     t = Path(t)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN", "--windowed", "--name", "DOKU",
-                    "--icon", str(QUI / "icona.ico"), "--add-data", f"{QUI / 'ui' / 'index.html'};ui", "--add-data", f"{QUI / 'film'};film", "--add-data", f"{QUI / 'info' / 'doku_info.jar'};info", *(x for f in (QUI / "ui").glob("*.webp") for x in ("--add-data", f"{f};ui")), "--add-data", f"{QUI / 'icona.ico'};.",
+                    "--icon", str(QUI / "icona.ico"), "--add-data", f"{QUI / 'ui' / 'index.html'};ui", "--add-data", f"{QUI / 'film'};film", "--add-data", f"{QUI / 'info' / 'doku_info.jar'};info", *(x for f in [*(QUI / "ui").glob("*.webp"), QUI / "ui" / "neon.mp4"] for x in ("--add-data", f"{f};ui")), "--add-data", f"{QUI / 'icona.ico'};.",
                     "--add-data", f"{QUI / 'novita.json'};.",
                     "--collect-data", "soundcard", "--hidden-import", "soundcard",
                     "--exclude-module", "PIL", "--exclude-module", "cv2", "--exclude-module", "tkinter",

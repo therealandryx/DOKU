@@ -1,15 +1,17 @@
 """Il mouse Fnatic BOLT: un LED solo, nella rotella. Comandi letti nel programma ufficiale (Fnatic OP 2.0.31); mai provati su un mouse vero da Andrea.
 SCRIVI salva nella memoria del mouse, che regge un numero limitato di scritture: quindi MAI a tempo con le scene, solo quando l'utente preme
 il pulsante, come il Salva di Fnatic OP. Per seguire le scene c'è ANTEPRIMA (classe Segui), che mostra un colore senza salvarlo: Fnatic OP ce l'ha ma
-non la usa, quindi all'inizio si controlla che la memoria non cambi. Nessun altro comando: quelli che iniziano con 0xA5 avviano l'aggiornamento del mouse. Se la lettura non torna come previsto non si scrive niente."""
+non la usa, quindi all'inizio si controlla che la memoria non cambi. I DPI stanno nella stessa memoria (sezione SENSORE), uno per profilo.
+Nessun altro comando: quelli che iniziano con 0xA5 avviano l'aggiornamento del mouse. Se la lettura non torna come previsto non si scrive niente."""
 import threading
 import time
 
 import hid
 
 MARCA, CAVO, RICEVITORE = 0x2F0E, 0x0204, 0x0203
-PROFILO, VERSIONE, LEGGI, SCRIVI, ANTEPRIMA = 0x01, 0x03, 0x07, 0x08, 0x09
-LUCE = 0x01
+PROFILO, CAMBIA, VERSIONE, LEGGI, SCRIVI, ANTEPRIMA = 0x01, 0x02, 0x03, 0x07, 0x08, 0x09
+LUCE, SENSORE = 0x01, 0x05
+DPI = (100, 19000)                                       # a passi di 100, come in Fnatic OP
 # Le animazioni le muove il mouse da solo, quindi si scrivono una volta: (numero, 1 = colore scelto, 2 = arcobaleno).
 # Fuori la luce al clic: cliccando in fretta lampeggerebbe più di 3 volte al secondo.
 ANIMAZIONI = {"respiro": (2, 1), "battito": (4, 1), "arcobaleno": (3, 2)}
@@ -18,10 +20,11 @@ VALORI = {1: 3, 2: 5, 3: 5, 4: 5, 5: 7}                  # quanti valori ha ogni
 MINIMO = {CAVO: (1, 6, 7), RICEVITORE: (0, 81, 2)}       # sotto queste versioni anche Fnatic OP si rifiuta e chiede di aggiornare
 PAUSA = 3                                                # secondi tra un salvataggio e l'altro
 BLOCCO = threading.Lock()
-_ultima = -PAUSA
+_ultima = _ultimo_dpi = -PAUSA
 _esito = "mai usato"
 _mandati = 0                                             # colori mandati seguendo DOKU, per il rapporto
 _risposte = {}                                           # per il rapporto: le ultime, come le dà il mouse
+STRANO = "Il mouse risponde in un modo che non conosco, quindi non ho cambiato niente. Manda il rapporto ad Andrea."
 
 
 class Guaio(Exception):
@@ -43,7 +46,7 @@ def _chiedi(h, comando, *dati):
     while time.monotonic() < fine:
         r = h.read(64, 200)
         if r and r[0] == comando:
-            _risposte[comando] = bytes(r[:12]).hex(" ")
+            _risposte[(comando, *dati[:2])] = bytes(r[:12]).hex(" ")
             return r[1:]
     raise Guaio("Il mouse non risponde: muovilo per svegliarlo e riprova.")
 
@@ -51,8 +54,29 @@ def _chiedi(h, comando, *dati):
 def _luce(h, profilo):
     r = _chiedi(h, LEGGI, profilo, LUCE)[1:]
     if len(r) < 8 or r[0] not in VALORI:
-        raise Guaio("Il mouse risponde in un modo che non conosco, quindi non ho cambiato niente. Manda il rapporto ad Andrea.")
+        raise Guaio(STRANO)
     return list(r[:1 + VALORI[r[0]]])
+
+
+def _attivo(h):
+    p = _chiedi(h, PROFILO)[0]
+    if p > 3:
+        raise Guaio(STRANO)
+    return p
+
+
+def _sensore(h, profilo):
+    """I 10 valori del sensore: DPI x (2, prima il basso), DPI y (2), altezza di stacco, angoli, riposo, rimbalzo, frequenza (2).
+    Se uno solo non torna, l'ordine non è quello che credo: non si scrive."""
+    s = list(_chiedi(h, LEGGI, profilo, SENSORE)[1:][:10])
+    if not _sano(s):
+        raise Guaio(STRANO)
+    return s
+
+
+def _sano(s):
+    return (len(s) == 10 and all(isinstance(x, int) and 0 <= x <= 255 for x in s) and all(50 <= s[i] + 256 * s[i + 1] <= DPI[1] for i in (0, 2))
+            and s[4] in (1, 2) and s[5] in (0, 1) and s[8] + 256 * s[9] in (125, 250, 500, 1000))
 
 
 def _con_mouse(fai):
@@ -108,14 +132,74 @@ def metti(effetto, rgb, veloce, prima, ricorda):
         luce = [1, *rgb]
 
     def fai(h):
-        p = _chiedi(h, PROFILO)[0]
-        if p > 3:
-            raise Guaio("Il mouse risponde in un modo che non conosco, quindi non ho cambiato niente. Manda il rapporto ad Andrea.")
+        p = _attivo(h)
         com_era = _luce(h, p)
         if str(p) not in prima:
             ricorda({**prima, str(p): com_era})
         _salva(h, p, luce)
     _con_mouse(fai)
+
+
+def leggi():
+    """Il profilo in uso e i DPI di tutti e quattro. Legge e basta."""
+    def fai(h):
+        return {"profilo": _attivo(h), "dpi": [s[0] + 256 * s[1] for s in (_sensore(h, p) for p in range(4))]}
+    return _con_mouse(fai)
+
+
+def cambia_profilo(p):
+    """Come il pulsante del mouse: passa a un altro dei quattro profili, che hanno ognuno DPI, luce e tasti."""
+    p = int(p)
+    if not 0 <= p <= 3:
+        raise ValueError(p)
+
+    def fai(h):
+        if _attivo(h) == p:
+            return
+        if h.write(bytes([0, CAMBIA, p]).ljust(65, b"\0")) < 0:
+            raise Guaio("Il mouse non ha cambiato profilo: riprova.")
+        time.sleep(0.15)
+        if _attivo(h) != p:
+            raise Guaio("Il mouse non ha cambiato profilo. Manda il rapporto ad Andrea.")
+    _con_mouse(fai)
+
+
+def metti_dpi(profilo, dpi, prima, ricorda):
+    """Salva i DPI di un profilo e lascia il resto del sensore com'è. Una scrittura sola, poi rilegge.
+    ricorda() riceve i valori di prima, {profilo: sensore}. dpi None = rimette quelli."""
+    p = int(profilo)
+    if not 0 <= p <= 3:
+        raise ValueError(p)
+    if dpi is not None:
+        dpi = max(DPI[0], min(DPI[1], round(int(dpi) / 100) * 100))
+    elif str(p) not in prima:
+        raise Guaio("I DPI di questo profilo non li ho mai cambiati.")
+
+    def fai(h):
+        global _ultimo_dpi
+        c = _sensore(h, p)
+        n = [*([dpi & 255, dpi >> 8] * 2 if dpi is not None else prima[str(p)][:4]), *c[4:]]
+        if n[7] > 13:
+            n[7] = 4                                     # lo fa anche Fnatic OP: oltre 13 è un valore rovinato
+        if n[:4] == c[:4]:
+            return dpi is None
+        if time.monotonic() - _ultimo_dpi < PAUSA:
+            raise Guaio("Aspetta qualche secondo prima di cambiare ancora i DPI.")
+        if dpi is not None and str(p) not in prima:
+            ricorda({**prima, str(p): c})
+        _ultimo_dpi = time.monotonic()
+        if h.write(bytes([0, SCRIVI, p, SENSORE, *n]).ljust(65, b"\0")) < 0:
+            raise Guaio("Il mouse non ha preso i DPI: riprova.")
+        time.sleep(0.15)
+        if _sensore(h, p)[:4] != n[:4]:
+            raise Guaio("Il mouse non ha preso i DPI. Manda il rapporto ad Andrea.")
+        return dpi is None
+    if _con_mouse(fai):
+        ricorda({k: v for k, v in prima.items() if k != str(p)})
+
+
+def pulisci_dpi(prima):
+    return {k: v for k, v in (prima.items() if isinstance(prima, dict) else ()) if k in ("0", "1", "2", "3") and isinstance(v, list) and _sano(v)}
 
 
 def rimetti(prima):
@@ -158,9 +242,7 @@ class Segui(threading.Thread):
 
     def _giro(self, h):
         global _mandati
-        p = _chiedi(h, PROFILO)[0]
-        if p > 3:
-            raise Guaio("Il mouse risponde in un modo che non conosco, quindi non ho cambiato niente. Manda il rapporto ad Andrea.")
+        p = _attivo(h)
         prima = {i: _luce(h, i) for i in range(4)}
         try:
             c = self.colore()
