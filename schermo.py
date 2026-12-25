@@ -20,6 +20,8 @@ import uuid
 import winreg
 from pathlib import Path
 
+import numpy as np
+
 import giri
 import hid                                               # qui in cima: alla chiusura di Python si libera dopo il filo di Schermo (vedi atexit)
 
@@ -257,6 +259,25 @@ class Adb:
         r = self.esegui(f"stat -c '%s %n' {CARTELLA}doku_cs2* 2>/dev/null").decode("utf-8", "replace")
         return {n.rsplit("/", 1)[-1]: int(b) for b, n in re.findall(r"(?m)^(\d+) (\S+)", r)}
 
+    def pronto(self, nome, quanto, attesa=2.5):
+        """Aspetta che il file appena copiato ci sia tutto, e un attimo in più: il programma dello schermo i file nuovi non li vede subito."""
+        fine = time.monotonic() + 8
+        while f"{quanto} {CARTELLA}{nome}" not in self.esegui(f"stat -c '%s %n' {CARTELLA}{nome} 2>/dev/null").decode("utf-8", "replace"):
+            if time.monotonic() > fine:
+                raise OSError("file copiato male")
+            time.sleep(0.4)
+        time.sleep(attesa)
+
+    def macchie(self):
+        """Quello che si vede adesso, ridotto a 12x6 macchie di colore. None se la foto non riesce."""
+        try:
+            w, h, d = self.grezza(True)
+            a = np.frombuffer(d, np.uint8).reshape(h, w, 4)[:h // 6 * 6:4, :w // 12 * 12, :3]
+            a = a[:a.shape[0] // 6 * 6]
+            return a.reshape(6, a.shape[0] // 6, 12, a.shape[1] // 12, 3).mean((1, 3))
+        except (OSError, ValueError):
+            return None
+
     def dispositivi(self):
         """Per il rapporto: cosa vede adb, senza numeri di serie."""
         with self._apri() as s:
@@ -390,6 +411,7 @@ class Schermo:
             self._neon = {}
         self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
         self._neon_vuole = ("", 0.0)
+        self.misure = ""                                 # del controllo sull'ultimo messaggio, per capire cosa non va
         self._visita, self._posta = None, threading.Lock()     # il messaggio in vista adesso; uno alla volta
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
@@ -436,6 +458,7 @@ class Schermo:
         try:
             self.casa.mkdir(parents=True, exist_ok=True)
             self.adb.metti(file, dati)
+            self.adb.pronto(file, len(dati))
             (self.casa / file).write_bytes(dati)
             (self.casa / f"{file}.mini").write_bytes(base64.b64decode(mini.split(",")[-1])[:200_000])
         except (OSError, ValueError, subprocess.SubprocessError) as e:
@@ -446,9 +469,11 @@ class Schermo:
         self.imposta({"sfondo": file, "attivo": True})
         return ""
 
-    def messaggio(self, video, secondi=10):
-        """Fa vedere un video per qualche secondo sopra a tutto, partita compresa, poi torna quello di prima.
-        Restituisce "mostrato", "spento" (lo schermo non lo comanda DOKU) o "errore"."""
+    def messaggio(self, video, secondi=10, impronta=None):
+        """Fa vedere un video per qualche secondo sopra a tutto, partita compresa, poi torna quello di prima. impronta: i suoi colori
+        medi in 12x6 macchie, per controllare con una foto che si veda davvero. Restituisce "mostrato", "nonvisto" (comandato, ma nella
+        foto non c'è), "mandato" (non si riesce a controllare), "spento" (lo schermo non lo comanda DOKU) o "errore"."""
+        self.misure = ""
         if video[4:8] != b"ftyp":
             return "errore"
         with self._posta:
@@ -458,9 +483,17 @@ class Schermo:
             v = {"file": nome, "secondi": secondi, "fine": 0.0, "esito": "errore", "finito": threading.Event()}
             try:
                 self.adb.metti(nome, video)
+                self.adb.pronto(nome, len(video))
+                prima = self.adb.macchie() if impronta is not None else None
                 self._visita = v
                 self._sveglia.set()
+                visto = self._si_vede(v, prima, impronta)
+                if visto is False:                       # una seconda volta: magari adesso il file lo trova
+                    v["fine"] = 0.0
+                    visto = self._si_vede(v, prima, impronta)
                 v["finito"].wait(secondi + 15)
+                if v["esito"] == "mostrato" and not visto:
+                    v["esito"] = "mandato" if visto is None else "nonvisto"
             except (OSError, subprocess.SubprocessError) as e:
                 self.errore = str(e)[:120]
             self._visita = None
@@ -469,6 +502,23 @@ class Schermo:
             except (OSError, subprocess.SubprocessError):
                 pass                                     # ci riprova _togli_orfani al prossimo collegamento
             return v["esito"]
+
+    def _si_vede(self, v, prima, impronta):
+        """Confronta la foto dello schermo coi colori del messaggio. None se non si può dire."""
+        if impronta is None or prima is None:
+            return None
+        lontano, era = (lambda a: float(np.abs(a - impronta).mean())), None
+        for _ in range(3):                               # il video parte dopo un secondo e mezzo, a volte di più
+            if v["finito"].wait(2.2):
+                return None
+            foto = self.adb.macchie()
+            if foto is None:
+                return None
+            era = min(lontano(foto), era if era is not None else 999)
+            self.misure = f"{self.misure} {lontano(prima):.0f}>{lontano(foto):.0f}".strip()
+            if era < lontano(prima) * 0.6 or era < 22 and np.abs(foto - prima).mean() > 8:      # simile non basta: due sfondi scuri si somigliano
+                return True
+        return None if np.abs(foto - foto.mean((0, 1))).max() < 3 and np.abs(foto - prima).max() < 3 else False      # tutto di un colore, come prima: la foto non prende i video
 
     def _giro_visita(self):
         """Vero finché si vede un messaggio."""
@@ -544,7 +594,9 @@ class Schermo:
         nome = f"doku_neon{k}.mp4"
         try:
             if nome not in self._neon_su:                 # anche se c'è già: l'ultima copia può essersi interrotta a metà
-                self.adb.metti(nome, file.read_bytes())
+                b = file.read_bytes()
+                self.adb.metti(nome, b)
+                self.adb.pronto(nome, len(b))
             self._neon_su.add(nome)
             self._neon_ora = nome
             if self.imp["sfondo"] == NEON:

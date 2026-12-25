@@ -196,7 +196,7 @@ class Motore:
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
         self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film", QUI / "info" / "doku_info.jar")
         self.imp["posta"] = posta.pulisci(self.imp["posta"])      # il codice dei messaggi: non esce mai da stato()
-        self.posta = posta.Posta(self.imp["posta"]["codice"], self.schermo.messaggio, lambda: self.schermo.trovato, self._posta_vista, PACCO)
+        self.posta = posta.Posta(self.imp["posta"]["codice"], self.schermo.messaggio, lambda: self.schermo.trovato, self._posta_vista, PACCO, lambda: self.schermo.misure)
         g = self.imp["gta"] if isinstance(self.imp["gta"], dict) else {}
         self.imp["gta"] = {"attivo": g.get("attivo") is True, "morbido": g.get("morbido") is True, "dove": g["dove"] if g.get("dove") in range(-1, 9) else -1}
         nuovo = not self.imp["cs2"]["token"]

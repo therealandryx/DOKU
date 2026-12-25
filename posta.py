@@ -2,7 +2,7 @@
 Passano da ntfy.sh, un servizio pubblico: per questo sono cifrati, e chi non ha il codice non può né leggerli né mandarne.
 Il codice nasce qui e arriva ad Andrea con un annuncio che solo il suo programma sa aprire (ANDREA è la sua chiave pubblica).
 È una sorpresa: la finestra non ne parla finché non arriva il primo messaggio. Da lì in poi c'è il pulsante per spegnerli, e deve restare.
-Si collega solo se c'è il dissipatore. Dal PC non esce altro che l'annuncio e "l'ho mostrato". Mai il codice in stato(), nel rapporto o nel repository.
+Si collega solo se c'è il dissipatore. Dal PC non esce altro che l'annuncio e se il messaggio si è visto (con quanto i colori dello schermo somigliano a quelli del messaggio, mai la foto). Mai il codice in stato(), nel rapporto o nel repository.
 La stessa busta è scritta anche in gta6-leds/messaggi.py: vanno cambiate insieme."""
 import base64
 import hashlib
@@ -12,6 +12,8 @@ import secrets
 import threading
 import time
 import urllib.request
+
+import numpy as np
 
 SITO = "https://ntfy.sh"
 ANDREA = int(
@@ -78,8 +80,8 @@ def pulisci(d):
 class Posta:
     """Ascolta finché c'è un codice e il dissipatore è collegato. mostra(video) lo mette sul dissipatore e dice com'è andata."""
 
-    def __init__(self, codice, mostra, pronto, primo, annuncia=True):
-        self.codice, self.mostra, self.pronto, self.primo, self.annuncia = codice, mostra, pronto, primo, annuncia
+    def __init__(self, codice, mostra, pronto, primo, annuncia=True, misure=lambda: ""):
+        self.codice, self.mostra, self.pronto, self.primo, self.annuncia, self.misure = codice, mostra, pronto, primo, annuncia, misure
         self._detto = 0.0
         self.collegata, self.errore, self.arrivati, self._visti = False, "", 0, []
         self._giro = 0
@@ -142,16 +144,18 @@ class Posta:
         self._visti.append(busta[:24])
         testa, video = dati.split(b"\n", 1)
         self.arrivati += 1
-        id = json.loads(testa)["id"]
+        testa = json.loads(testa)
+        id, imp = testa["id"], bytes.fromhex(str(testa.get("impronta") or ""))
+        imp = np.frombuffer(imp, np.uint8).reshape(6, 12, 3).astype(float) if len(imp) == 216 else None
         self._rispondi(codice, id, "arrivato")
-        esito = self.mostra(video) if giro == self._giro else "spento"
-        if esito == "mostrato":
+        esito = self.mostra(video, impronta=imp) if giro == self._giro else "spento"
+        if esito not in ("spento", "errore"):
             self.primo()
-        self._rispondi(codice, id, esito)
+        self._rispondi(codice, id, esito, self.misure())
 
     @staticmethod
-    def _rispondi(codice, id, esito):
-        b = chiudi(codice, "esito", json.dumps({"id": id, "esito": esito}).encode())
+    def _rispondi(codice, id, esito, misure=""):
+        b = chiudi(codice, "esito", json.dumps({"id": id, "esito": esito, "misure": misure}).encode())
         try:
             urllib.request.urlopen(urllib.request.Request(f"{SITO}/{canale(codice, 'esito')}", base64.b64encode(b)), timeout=10).close()
         except OSError:

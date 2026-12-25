@@ -65,6 +65,7 @@ class AdbFinto:
     def __init__(self, usb, porta=0):
         self.usb, self.file, self.comandi = usb, {"altro.png": b"x"}, []
         self.video = {}
+        self.ciechi = 0                                  # quante volte lo schermo non trova un messaggio e resta com'era
         self.info, self.info_rotta = None, ""            # il programmino delle info: le sei caselle, o come deve fallire
         self.posti = [(120 + i % 3 * 700, 200 + i // 3 * 420) for i in range(6)]       # quelli veri non li so
         self.s = socket.create_server(("127.0.0.1", porta))
@@ -81,6 +82,8 @@ class AdbFinto:
         viva = u.config and time.monotonic() - u.ultimo < 10
         im = Image.new("RGB", (2240, 1080), "#1a0508" if viva else "#101014")
         f = self.file.get(u.config["media"][0]) if viva else None
+        if f and "posta" in u.config["media"][0] and sum(1 for _, r, d in u.visti if r == "config" and "posta" in d["waterBlockScreen"]["id"]["media"][0]) <= self.ciechi:
+            f = None
         if f and f[:2] == b"\xff\xd8":
             im = Image.open(io.BytesIO(f)).convert("RGB")
         elif f and f[4:8] == b"ftyp":
@@ -187,6 +190,10 @@ class AdbFinto:
                         return
                     elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_cs2*") and qui:
                         s.sendall(b"OKAY" + "".join(f"{len(b)} /sdcard/pcMedia/{n}\n" for n, b in list(self.file.items()) if n.startswith("doku_cs2")).encode())
+                        return
+                    elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_") and qui:
+                        n = c.split("/pcMedia/")[1].split()[0]
+                        s.sendall(b"OKAY" + (f"{len(self.file[n])} /sdcard/pcMedia/{n}\n".encode() if n in self.file else b""))
                         return
                     elif c == "exec:ls /sdcard/pcMedia/" and qui:
                         s.sendall(b"OKAY" + "\n".join(self.file).encode())
