@@ -17,6 +17,7 @@ from openrgb.utils import DeviceType, PacketType, RGBColor, ZoneType
 
 import cs2
 import govee
+import bolt
 import msi
 import musica
 import schermo
@@ -39,7 +40,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
@@ -164,6 +165,7 @@ class Motore:
             pass
         self.imp["scena"] = pulisci(self.imp["scena"])
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
+        self.imp["mouse"] = bolt.pulisci(self.imp["mouse"])   # la luce che aveva il mouse Fnatic prima di DOKU
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])

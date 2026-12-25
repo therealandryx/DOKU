@@ -20,3 +20,4 @@ Regole:
 - Le animazioni di CS2 per il dissipatore stanno in `film/` e le disegna `film_cs2.py` (serve ffmpeg, qualche minuto). Vanno sullo schermo prima della partita: in gioco si cambia solo quale si vede. Niente scritte nei video.
 - Le info di CS2 sul dissipatore le disegna `info/Info.java`, un programmino temporaneo lanciato via adb (non installa niente, si chiude quando DOKU si stacca). Se lo cambi, ricompilalo con `info/crea_info.py` (Android Studio e fonttools) e provalo su un Android vero o simulato. Se non parte restano le scritte del dissipatore.
 - `DOKU.exe.config` serve: senza, .NET rifiuta le librerie scaricate da internet.
+- `bolt.py`: mouse Fnatic BOLT, comandi ricavati da Fnatic OP. Ogni colore si scrive nella memoria del mouse: mai a tempo con scene, Musica o CS2, solo quando si preme il pulsante. Non aggiungere altri comandi: alcuni avviano l'aggiornamento del mouse.

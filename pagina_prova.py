@@ -5,10 +5,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import finto_mouse
 import finto_schermo
 import motore
 
 USB, ADB = finto_schermo.monta()
+finto_mouse.monta()
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None

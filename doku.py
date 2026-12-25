@@ -9,6 +9,7 @@ import numpy as np
 import webview
 
 import aggiorna
+import bolt
 import cs2
 import finestra
 import msi
@@ -130,6 +131,28 @@ class Api:
             if l.id == id:
                 l.lampo = time.monotonic() + (6 if l.lenta else 2.4) if si else 0.0
                 l.quando = 0.0
+
+    # ---------- Mouse Fnatic BOLT ----------
+    def mouse(self):
+        """None se non c'è, altrimenti se si può rimettere com'era."""
+        return {"cambiato": bool(self._m.imp["mouse"])} if bolt.trova() else None
+
+    def mouse_colora(self, rgb):
+        """Scrive nella memoria del mouse: solo quando l'utente preme il pulsante. Restituisce l'errore, o niente."""
+        return self._mouse(lambda: bolt.colora(rgb, self._m.imp["mouse"], self._mouse_ricorda))
+
+    def mouse_rimetti(self):
+        return self._mouse(lambda: self._mouse_ricorda(bolt.rimetti(self._m.imp["mouse"])))
+
+    def _mouse(self, fai):
+        try:
+            fai()
+        except bolt.Guaio as e:
+            return str(e)
+
+    def _mouse_ricorda(self, prima):
+        self._m.imp["mouse"] = prima
+        self._m.salva()
 
     def presa(self, id, i, n):
         self._m.presa(id, int(i), int(n))

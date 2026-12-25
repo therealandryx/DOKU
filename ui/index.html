@@ -359,6 +359,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
   <section id="p-luci" hidden>
     <div id="avvisi"></div>
     <div id="lista"></div>
+    <div id="mouse"></div>
     <div class="fondo">
       <button class="sec" id="cerca">Cerca di nuovo</button>
       <button class="sec" id="permesso" title="Windows chiede il permesso una volta sola, poi la RAM parte con DOKU">Attiva anche la RAM</button>
@@ -684,6 +685,20 @@ function rigaLuce(l) {
   const pl = l.punti && puntiLuce(l, imposta); if (pl) r.append(pl);
   r.agg = x => { if (pl) pl.agg(x.punti); cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; girato(x.angolo); r.classList.toggle("spenta", !x.attiva); };
   return r;
+}
+
+/* Mouse Fnatic BOLT: il colore si scrive nella sua memoria, quindi solo quando si preme il pulsante */
+async function vediMouse() {
+  let m; try { m = await api.mouse(); } catch { return; }
+  if (!m) return $("mouse").replaceChildren();
+  if ($("mouse").firstChild) return $("mouse").firstChild.agg(m);
+  const c = el("input", {type: "color", ariaLabel: "Colore della rotella del mouse", value: esa(S.scena.colori[0])});
+  const metti = el("button", {type: "button", className: "sec", textContent: "Metti sul mouse"}), torna = el("button", {type: "button", className: "sec", textContent: "Rimetti com'era"});
+  const fai = async (chiama, fatto) => { metti.disabled = torna.disabled = true; try { toast(await chiama() || fatto); } catch { toast("Non riesco a parlare col mouse: riprova"); } finally { metti.disabled = torna.disabled = false; vediMouse(); } };
+  metti.onclick = () => fai(() => api.mouse_colora(daEsa(c.value)), "Fatto: guarda la rotella del mouse"); torna.onclick = () => fai(() => api.mouse_rimetti(), "Il mouse ha di nuovo la luce di prima");
+  const r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: "Fnatic BOLT"}), el("small", {textContent: "Mouse, 1 punto luce nella rotella"})),
+    el("div", {className: "punti"}, el("label", {}, "Colore", c), metti, torna, el("p", {textContent: "Il colore resta salvato nel mouse. Non segue scene, Musica e CS2: ogni cambio consuma un po' la sua memoria. Prima di premere chiudi Fnatic OP."})));
+  r.agg = x => { torna.hidden = !x.cambiato; }; r.agg(m); $("mouse").replaceChildren(r);
 }
 
 /* ---- CS2: finché comanda lui, i colori della striscia arrivano dal motore ---- */
@@ -1035,7 +1050,7 @@ $("rivedi").onclick = () => entrata();
 $("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);
 $("lum").oninput = e => { S.luminosita = e.target.value / 100; manda("luminosita", S.luminosita); mostra(); };
 $("vel").oninput = e => accendi({...S.scena, velocita: aVel(+e.target.value)}, {tieni: true});
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); });
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") vediMouse(); });
 document.querySelector("nav").onkeydown = e => { const t = [...document.querySelectorAll("nav button")], i = t.indexOf(document.activeElement), d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d && i >= 0) { const b = t[(i + d + t.length) % t.length]; b.focus(); b.click(); } };
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => api.finestra(b.dataset.f));
 $("sincro").onclick = async () => {
