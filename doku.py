@@ -135,7 +135,19 @@ class Api:
     # ---------- Mouse Fnatic BOLT ----------
     def mouse(self):
         """None se non c'è, altrimenti se si può rimettere com'era."""
-        return {"cambiato": bool(self._m.imp["mouse"])} if bolt.trova() else None
+        if not bolt.trova():
+            return None
+        s = self._m.segui
+        return {"cambiato": bool(self._m.imp["mouse"]), "segue": bool(s and not s.guasto), "stato": s.stato if s else ""}
+
+    def mouse_segui(self):
+        """Il mouse segue scene, Musica e CS2, senza salvare niente. Restituisce l'errore, o niente."""
+        self._m.mouse_segui(True)
+        s = self._m.segui
+        s.provato.wait(6)
+        if s.guasto:
+            self._m.mouse_segui(False)
+        return s.stato or None
 
     def mouse_metti(self, effetto, rgb, veloce):
         """Scrive nella memoria del mouse: solo quando l'utente preme il pulsante. Restituisce l'errore, o niente."""
@@ -145,6 +157,8 @@ class Api:
         return self._mouse(lambda: self._mouse_ricorda(bolt.rimetti(self._m.imp["mouse"])))
 
     def _mouse(self, fai):
+        if self._m.segui:                                # tiene il mouse occupato, e la luce salvata non si vedrebbe
+            self._m.mouse_segui(False)
         try:
             fai()
         except bolt.Guaio as e:

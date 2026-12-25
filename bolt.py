@@ -1,14 +1,14 @@
 """Il mouse Fnatic BOLT: un LED solo, nella rotella. Comandi letti nel programma ufficiale (Fnatic OP 2.0.31); mai provati su un mouse vero da Andrea.
-Ogni colore si scrive nella memoria del mouse, che regge un numero limitato di scritture: quindi MAI a tempo con le scene, solo quando
-l'utente preme il pulsante, come il Salva di Fnatic OP. Si mandano solo LEGGI e SCRIVI qui sotto: altri comandi (quelli che iniziano con 0xA5)
-mettono il mouse in modalità aggiornamento. Se la lettura non torna come previsto non si scrive niente."""
+SCRIVI salva nella memoria del mouse, che regge un numero limitato di scritture: quindi MAI a tempo con le scene, solo quando l'utente preme
+il pulsante, come il Salva di Fnatic OP. Per seguire le scene c'è ANTEPRIMA (classe Segui), che mostra un colore senza salvarlo: Fnatic OP ce l'ha ma
+non la usa, quindi all'inizio si controlla che la memoria non cambi. Nessun altro comando: quelli che iniziano con 0xA5 avviano l'aggiornamento del mouse. Se la lettura non torna come previsto non si scrive niente."""
 import threading
 import time
 
 import hid
 
 MARCA, CAVO, RICEVITORE = 0x2F0E, 0x0204, 0x0203
-PROFILO, VERSIONE, LEGGI, SCRIVI = 0x01, 0x03, 0x07, 0x08
+PROFILO, VERSIONE, LEGGI, SCRIVI, ANTEPRIMA = 0x01, 0x03, 0x07, 0x08, 0x09
 LUCE = 0x01
 # Le animazioni le muove il mouse da solo, quindi si scrivono una volta: (numero, 1 = colore scelto, 2 = arcobaleno).
 # Fuori la luce al clic: cliccando in fretta lampeggerebbe più di 3 volte al secondo.
@@ -20,6 +20,7 @@ PAUSA = 3                                                # secondi tra un salvat
 BLOCCO = threading.Lock()
 _ultima = -PAUSA
 _esito = "mai usato"
+_mandati = 0                                             # colori mandati seguendo DOKU, per il rapporto
 _risposte = {}                                           # per il rapporto: le ultime, come le dà il mouse
 
 
@@ -128,6 +129,69 @@ def rimetti(prima):
     return _con_mouse(fai)
 
 
+class Segui(threading.Thread):
+    """Il mouse segue DOKU: colore() dà il colore del momento. Finché gira tiene il mouse aperto: fermare() prima di metti() e rimetti()."""
+    RITMO = 0.2                                          # al massimo 5 colori al secondo
+
+    def __init__(self, colore):
+        super().__init__(daemon=True)
+        self.colore, self.stato, self.guasto = colore, "", False
+        self._basta, self.provato = threading.Event(), threading.Event()      # provato: il primo tentativo è finito, bene o male
+
+    def run(self):
+        while not self._basta.is_set() and not self.guasto:
+            try:
+                _con_mouse(self._giro)
+            except Guaio as e:
+                self.stato = str(e)
+            self.provato.set()
+            self._basta.wait(5)
+
+    def fermare(self):
+        self._basta.set()
+        if self.is_alive():
+            self.join(4)
+
+    def _mostra(self, h, *dati):
+        if h.write(bytes([0, ANTEPRIMA, *dati]).ljust(65, b"\0")) < 0:
+            raise Guaio("Il mouse si è staccato: riprovo da solo.")
+
+    def _giro(self, h):
+        global _mandati
+        p = _chiedi(h, PROFILO)[0]
+        if p > 3:
+            raise Guaio("Il mouse risponde in un modo che non conosco, quindi non ho cambiato niente. Manda il rapporto ad Andrea.")
+        prima = {i: _luce(h, i) for i in range(4)}
+        try:
+            c = self.colore()
+            if prima[p] == [1, *c]:                      # deve essere diverso da quello salvato, altrimenti il controllo non vede niente
+                c = [c[0] ^ 1, *c[1:]]
+            self._mostra(h, 4, 1, 1, *c)
+            time.sleep(0.15)
+            if any(_luce(h, i) != v for i, v in prima.items()):
+                self.guasto = True
+                time.sleep(PAUSA)
+                for i, v in prima.items():
+                    if _luce(h, i) != v:
+                        h.write(bytes([0, SCRIVI, i, LUCE, *v]).ljust(65, b"\0"))
+                        time.sleep(0.15)
+                raise Guaio("Questo mouse non sa seguire le luci senza consumarsi la memoria. L'ho rimesso com'era: usa le altre animazioni.")
+            self.stato, quando = "", time.monotonic()
+            self.provato.set()
+            while not self._basta.wait(self.RITMO):
+                n, m = self.colore(), time.monotonic()
+                while h.read(64, 1):                     # avvisi del mouse
+                    pass
+                if max(abs(a - b) for a, b in zip(n, c)) >= (4 if m - quando < 1 else 1) or m - quando > 5:      # ogni 5 s lo ripeto: se si è addormentato l'ha perso
+                    self._mostra(h, 4, 1, 1, *n)
+                    c, quando, _mandati = n, m, _mandati + 1
+        finally:
+            try:
+                self._mostra(h, 0xFF, 1)                 # fine dell'anteprima: torna la luce salvata
+            except (Guaio, OSError, ValueError):
+                pass
+
+
 def pulisci(prima):
     """Quello che si legge dal file delle impostazioni: solo valori che il mouse aveva davvero."""
     byte = lambda x: isinstance(x, int) and 0 <= x <= 255
@@ -137,4 +201,4 @@ def pulisci(prima):
 
 def righe():
     v = trova()
-    return [f"  {'cavo' if d['product_id'] == CAVO else 'ricevitore'}" for d in v] + [f"  ultimo comando: {_esito}", *(f"  risposta {x}" for x in _risposte.values())] if v else []
+    return [f"  {'cavo' if d['product_id'] == CAVO else 'ricevitore'}" for d in v] + [f"  ultimo comando: {_esito}", f"  colori mandati a tempo: {_mandati}", *(f"  risposta {x}" for x in _risposte.values())] if v else []

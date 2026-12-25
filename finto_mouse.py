@@ -8,7 +8,7 @@ class Mouse:
     def __init__(self, pid=bolt.RICEVITORE):
         self.pid, self.versione, self.profilo, self.muto, self.sordo, self.scritture, self.altri = pid, (1, 82, 0), 1, False, False, [], []
         self.luci = {p: [2, 1, 5, 255, 163, 0] for p in range(4)}
-        self.coda = []
+        self.coda, self.viste, self.salva_tutto = [], [], False      # salva_tutto: un mouse che salva anche le anteprime
 
     def enumerate(self, marca=0, prodotto=0):
         if self.pid is None:
@@ -31,6 +31,11 @@ class Mouse:
             self.scritture.append(d[:9])
             if not self.sordo:
                 self.luci[d[0]] = d[2:2 + 1 + bolt.VALORI[d[2]]]
+            return 65
+        if c == bolt.ANTEPRIMA:
+            self.viste.append(d[:6])
+            if self.salva_tutto and d[0] == 4:
+                self.luci[self.profilo] = d[2:6]
             return 65
         if c not in (bolt.LEGGI, bolt.PROFILO, bolt.VERSIONE):
             self.altri.append(c)

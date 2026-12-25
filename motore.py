@@ -40,7 +40,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_segue": False, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
@@ -190,6 +190,9 @@ class Motore:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
+        self.segui = None                                # il mouse Fnatic che va a tempo con le luci
+        if self.imp["mouse_segue"] is True:
+            self.mouse_segui(True)
         self.cerca()
 
     # ---------- impostazioni ----------
@@ -523,6 +526,21 @@ class Motore:
                 col = disegna(v["effetto"], v["colori"], v["velocita"], pos, ora - inizio) * v["forza"] * (1 - f) + col * f
         return col
 
+    def mouse_segui(self, si):
+        """Il mouse Fnatic segue le luci, o smette. Restituisce l'errore, o niente."""
+        if self.segui:
+            self.segui.fermare()
+            self.segui = None
+        self.imp["mouse_segue"] = bool(si)
+        self.salva()
+        if si:
+            self.segui = bolt.Segui(self._mouse_colore)
+            self.segui.start()
+
+    def _mouse_colore(self):
+        with self.lock:
+            return [int(x) for x in self._tinta(self.uno(time.time()), self.livello * self.imp["luminosita"])[0]]
+
     def uno(self, ora):
         """Il colore per una luce con un punto solo (le schede video MSI). Dalla scena prende il centro, così le onde ci passano sopra
         a tempo con le altre luci: la media di un'onda resta quasi ferma. Musica e CS2 invece li riassume tutti."""
@@ -653,6 +671,8 @@ class Motore:
             era, self.imp["acceso"] = self.imp["acceso"], False
             time.sleep(0.6)
             self.imp["acceso"] = era                     # alla prossima apertura riparte com'era
+        if self.segui:
+            self.segui.fermare()                         # il mouse torna alla luce che ha salvata
         self.vivo = False
         self.giro.join(1)
         self.schermo.chiudi()
