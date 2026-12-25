@@ -395,6 +395,7 @@ const uno = (() => {
       case "fissa": return per(c[0], .85 + .15 * cos(p * PI));
       case "onda": return giro(c, p - tt / 22);
       case "arcobaleno": return giro(ARC, p - tt / 14);
+      case "wave": return [0, 4, 2].map(o => 255 * max(0, min(1, abs(mod(((p - tt / 4) * 6 + o) / 6) * 6 - 3) - 1)));
       case "respiro": { const b = 9 / v; return per(giro(c, t / b * 2 / max(2, 2 * k - 2)), .7 + .3 * (.5 - .5 * cos(4 * PI * t / b))); }
       case "fuoco": {
         const x = p * 9, h = max(0, min(1, .5 + .5 * (.42 * sin(tt * .61 + x * 1.3 + 1.7) + .3 * sin(tt * 1.37 - x * 2.1 + .4) + .18 * sin(tt * 2.93 + x * 3.7 + 2.9) + .1 * sin(tt * 5.11 - x * 5.3 + 4.1))));
@@ -438,11 +439,12 @@ const FX = {
   scia: ["Cometa", 5, 1, "Una scia per ogni colore"], supercar: ["Va e torna", 2, 1, "Una luce che va e torna"], centro: ["Dal centro", 5, 1, "Onde dal centro verso i lati"],
   scintille: ["Scintille", 5, 1, "Puntini che si accendono"], battito: ["Battito", 5, 1, "Pulsa come un cuore"], fuoco: ["Fuoco", 1, 1, "Fiamma viva"],
   pioggia: ["Pioggia", 5, 1, "Gocce che si allargano"], cadenti: ["Stelle cadenti", 5, 1, "Strisce veloci ogni tanto"], temporale: ["Temporale", 5, 1, "Nuvole scure e lampi"],
-  riempi: ["Riempimento", 5, 1, "Un colore copre l'altro"], scontro: ["Scontro", 2, 1, "Due luci si scontrano"], arcobaleno: ["Arcobaleno", 0, 1, "Tutti i colori"],
+  riempi: ["Riempimento", 5, 1, "Un colore copre l'altro"], scontro: ["Scontro", 2, 1, "Due luci si scontrano"], arcobaleno: ["Arcobaleno", 0, 1, "Tutti i colori, lento e morbido"], wave: ["Onda arcobaleno", 0, 1, "La classica delle tastiere"],
 };
 const sc = (nome, desc, effetto, colori, velocita = 1, forza = 1) => ({nome, desc, effetto, colori: colori.split(" ").map(hex), velocita, forza});
 const PRONTE = [
   sc("Veleno", "Bolle rosse e viola", "lava", "ff0a1e 7a00ff ff2a00"),
+  sc("Onda arcobaleno", "La classica, su tutto il setup", "wave", "ff0000"),
   sc("Tossico", "Veli verde acido", "aurora", "3dff00 00ff8c b4ff00"),
   sc("Insegna", "Rosso LED pieno", "fissa", "ff0a1e"),
   sc("Battito", "Rosso che pulsa", "battito", "ff0a28", .8),
@@ -564,7 +566,7 @@ function hs(c) { const M = Math.max(...c), m = Math.min(...c), d = M - m; if (!d
 function tinta() { HS = hs(S.scena.colori[sel] || S.scena.colori[0]); }
 function metti(c) {
   const colori = S.scena.colori.map(x => x.slice()); colori[sel] = c;
-  const d = {colori}; if (S.scena.effetto === "arcobaleno") d.effetto = "fissa"; if (S.scena.forza < .3) d.forza = 1;
+  const d = {colori}; if (["arcobaleno", "wave"].includes(S.scena.effetto)) d.effetto = "fissa"; if (S.scena.forza < .3) d.forza = 1;
   modifica(d, {tieni: true});
 }
 $("campo").onpointerdown = e => { $("campo").setPointerCapture(e.pointerId); tocca(e); };
@@ -600,7 +602,7 @@ function mostra() {
   [...$("mov").children].forEach(t => t.firstChild.setAttribute("aria-pressed", t.dataset.k === s.effetto));
 
   const max = fx[1], u = usati();
-  $("colAiuto").textContent = max === 0 ? "Arcobaleno li usa tutti: scegline uno per tornare a un colore." : max === 1 ? `${fx[0]} usa un colore solo.` : `${fx[0]} ne usa fino a ${max}.`;
+  $("colAiuto").textContent = max === 0 ? `${fx[0]} li usa tutti: scegline uno per tornare a un colore.` : max === 1 ? `${fx[0]} usa un colore solo.` : `${fx[0]} ne usa fino a ${max}.`;
   seCambia("tav", [s.colori, u, max, sel], () => {
     $("tav").replaceChildren(...s.colori.slice(0, u).map((c, i) => { const b = el("button", {type: "button", onclick: () => { sel = i; tinta(); mostra(); }}); b.style.background = css(c); b.setAttribute("aria-pressed", i === sel); b.setAttribute("aria-label", `Colore ${i + 1}`); return b; }));
     if (u && u < max) $("tav").append(el("button", {type: "button", className: "piu", textContent: "+", title: "Aggiungi un colore", ariaLabel: "Aggiungi un colore", onclick: () => { const c = daHS([(HS[0] + .33) % 1, 1]), colori = [...s.colori.slice(0, u), c]; sel = u; modifica({colori}, {tieni: true}); tinta(); mostra(); }}));

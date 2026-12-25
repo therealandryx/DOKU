@@ -43,7 +43,7 @@ BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositi
         "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
-EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
+EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
            "battito", "fuoco", "pioggia", "cadenti", "temporale", "lava", "riempi", "scontro"}
 
 
@@ -139,7 +139,7 @@ def angolo(d):
 
 
 # Con le scene che si muovono la scheda video fa l'onda da sola, coi colori della scena: DOKU le può dare solo un colore alla volta per tutti i suoi LED
-MOSSE = {"onda": "onda", "arcobaleno": "onda", "aurora": "onda", "lava": "onda", "centro": "onda", "scia": "meteora", "cadenti": "meteora", "supercar": "ronda"}
+MOSSE = {"onda": "onda", "arcobaleno": "onda", "wave": "onda", "aurora": "onda", "lava": "onda", "centro": "onda", "scia": "meteora", "cadenti": "meteora", "supercar": "ronda"}
 PUNTI = {"effetto": "doku", "colori": [[255, 10, 30], [122, 0, 255], [0, 200, 255]], "veloce": True, "contrario": False}
 
 
@@ -536,7 +536,7 @@ class Motore:
         s = self.imp["scena"]
         if p["effetto"] != "doku" or self.peso > 0 or self.peso_m > 0 or s["effetto"] not in MOSSE:
             return None
-        c = np.array([[255, 0, 0], [0, 255, 0], [0, 0, 255]] if s["effetto"] == "arcobaleno" else s["colori"], float)
+        c = np.array([[255, 0, 0], [0, 255, 0], [0, 0, 255]] if s["effetto"] in ("arcobaleno", "wave") else s["colori"], float)
         if len(c) == 1 and MOSSE[s["effetto"]] == "onda":
             c = np.concatenate([c, c * 0.35])
         c = c[np.linspace(0, len(c) - 1, 3).round().astype(int)] if len(c) > 2 else np.array([c[0], c[-1], (c[0] + c[-1]) / 2])

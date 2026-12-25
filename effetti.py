@@ -52,6 +52,9 @@ def disegna(effetto, colori, v, pos, t):
         return _giro(c, pos - tt / 22)
     if effetto == "arcobaleno":
         return _giro(ARCOBALENO, pos - tt / 14)
+    if effetto == "wave":               # la classica delle tastiere: tutte le tinte piene, sempre nello stesso verso, un giro in 4 secondi
+        h = (pos - tt / 4)[:, None] * 6 + np.array([0, 4, 2])
+        return np.clip(np.abs(h % 6 - 3) - 1, 0, 1) * 255
     if effetto == "respiro":
         b = 9 / v
         u = np.full(n, t / b * 2 / max(2, 2 * k - 2))
