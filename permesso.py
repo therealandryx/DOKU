@@ -17,6 +17,8 @@ NASCOSTO = 0x08000000
 NOME = "DOKU-OpenRGB"
 CASA = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "DOKU"
 EXE = CASA / "OpenRGB" / "OpenRGB.exe"
+GIRI = "DOKU-Giri"                                       # il lettore dei giri del dissipatore, vedi giri.py
+EXE_GIRI = CASA / "Giri" / "DOKU-giri.exe"
 ARGOMENTI = "--server --noautoconnect --loglevel 5"
 
 
@@ -79,11 +81,23 @@ def togli():
     return _io("--ram-togli") == 0
 
 
+def giri_pronto():
+    return EXE_GIRI.is_file() and _sch("/query", "/tn", GIRI)
+
+
+def giri_avvia():
+    return EXE_GIRI.is_file() and _sch("/run", "/tn", GIRI)
+
+
+def giri_chiedi():
+    return _io("--giri-installa") == 0
+
+
 # ---------- da amministratore ----------
-def xml(sid, exe, livello="HighestAvailable"):
+def xml(sid, exe, livello="HighestAvailable", argomenti=ARGOMENTI, cosa="Avvia OpenRGB per le luci della RAM."):
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Avvia OpenRGB per le luci della RAM. Lo chiama DOKU quando si apre.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>{escape(cosa)} Lo chiama DOKU quando si apre.</Description></RegistrationInfo>
   <Principals><Principal id="Author"><UserId>{escape(sid)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>{livello}</RunLevel></Principal></Principals>
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
@@ -93,7 +107,7 @@ def xml(sid, exe, livello="HighestAvailable"):
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Priority>5</Priority>
   </Settings>
-  <Actions Context="Author"><Exec><Command>{escape(str(exe))}</Command><Arguments>{ARGOMENTI}</Arguments><WorkingDirectory>{escape(str(Path(exe).parent))}</WorkingDirectory></Exec></Actions>
+  <Actions Context="Author"><Exec><Command>{escape(str(exe))}</Command><Arguments>{argomenti}</Arguments><WorkingDirectory>{escape(str(Path(exe).parent))}</WorkingDirectory></Exec></Actions>
 </Task>"""
 
 
@@ -117,8 +131,18 @@ def installa(sid, origine):
     return crea_attivita(NOME, xml(sid, EXE))
 
 
+def giri_installa(sid, app):
+    """app: la cartella di DOKU, da cui si copiano il lettore e il modulo firmato di PawnIO."""
+    subprocess.run(["taskkill", "/F", "/IM", EXE_GIRI.name], capture_output=True, creationflags=NASCOSTO)
+    time.sleep(0.5)
+    EXE_GIRI.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(app / "lettore" / EXE_GIRI.name, EXE_GIRI)
+    shutil.copy2(app / "OpenRGB" / "LpcIO.bin", EXE_GIRI.parent)
+    return crea_attivita(GIRI, xml(sid, EXE_GIRI, argomenti="", cosa="Legge i giri del dissipatore."))
+
+
 def disinstalla():
     _spegni_openrgb()
     _sch("/delete", "/tn", NOME, "/f")
-    shutil.rmtree(CASA, ignore_errors=True)
+    shutil.rmtree(EXE.parent, ignore_errors=True)        # non tutta CASA: c'è anche il lettore dei giri
     return not EXE.exists()

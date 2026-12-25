@@ -151,6 +151,16 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .posti{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .posti label{font-size:14px;color:var(--tenue)}
 .posti select{display:block;width:100%;height:40px;margin-top:4px;padding:0 8px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.giri{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin:26px 0 6px}
+.giri>div:first-child{flex:1 1 300px}
+.giri p{color:var(--tenue);font-size:14px;margin-top:4px}
+.giri dl{display:flex;gap:28px;margin:0}
+.giri dl[hidden]{display:none}
+.giri dt{font-size:14px;color:var(--tenue)}
+.giri dd{margin:0;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.giri details{flex:1 1 100%;font-size:14px;color:var(--tenue)}
+.giri summary{cursor:pointer;width:max-content}
+.giri details .posti{margin-top:10px;max-width:560px}
 .due{display:flex;gap:20px;margin:14px 0}
 .due label{display:flex;align-items:center;gap:8px;font-size:14px}
 .due input{appearance:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
@@ -352,6 +362,12 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
         <label class="sw"><input type="checkbox" id="scCs2">In partita mostra CS2</label>
         <button class="sec" id="scProva"></button>
       </div>
+    </div>
+    <div class="giri">
+      <div><h2>Giri del dissipatore</h2><p id="giT"></p></div>
+      <dl id="giN" hidden><div><dt>Pompa</dt><dd id="giP"></dd></div><div><dt>Ventole</dt><dd id="giV"></dd></div></dl>
+      <button class="sec" id="giSi">Leggi i giri</button>
+      <details id="giD" hidden><summary>Numeri sbagliati?</summary><div class="posti"><label>Presa della pompa<select id="giSP"></select></label><label>Presa delle ventole<select id="giSV"></select></label></div></details>
     </div>
     <div class="titolo"><h2>Sfondo</h2><p>Foto, GIF o video. Riempiono tutto lo schermo; dei video uso i primi 30 secondi.</p></div>
     <div class="griglia" id="scSfondi"></div>
@@ -856,9 +872,9 @@ async function memeSuSchermo() {
 }
 
 /* ---- Schermo del dissipatore (ROG RYUO IV) ---- */
-const LARGO = 2240, ALTO = 1080, SCRITTE = {"": "Niente", "Date&Time": "Data e ora", "CPU Usage": "Uso processore", "GPU Temperature": "Temperatura video", "GPU Load": "Uso scheda video", "GPU Speed": "Velocità scheda video", "GPU Power": "Consumo scheda video", "Memory Utilization": "Memoria usata"};
+const LARGO = 2240, ALTO = 1080, SCRITTE = {"": "Niente", "Date&Time": "Data e ora", "CPU Usage": "Uso processore", "GPU Temperature": "Temperatura video", "GPU Load": "Uso scheda video", "GPU Speed": "Velocità scheda video", "GPU Power": "Consumo scheda video", "Memory Utilization": "Memoria usata", "Fan Speed Pompa": "Giri della pompa", "Fan Speed Ventole": "Giri delle ventole"};
 let miniSc = {}, carico = "";
-function schermo(d) { Object.assign(S.schermo, d); const {attivo, sfondo, scritte, titoli, valori, luce, cs2} = S.schermo; manda("schermo_imposta", {attivo, sfondo, scritte, titoli, valori, luce, cs2, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone}); mostra(); }
+function schermo(d) { Object.assign(S.schermo, d); const {attivo, sfondo, scritte, titoli, valori, luce, cs2, pompa, ventole} = S.schermo; manda("schermo_imposta", {attivo, sfondo, scritte, titoli, valori, luce, cs2, pompa, ventole, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone}); mostra(); }
 function mostraSchermo() {
   const s = S.schermo;
   $("scT").textContent = !s.trovato ? "Schermo non collegato" : s.attivo ? "Lo schermo lo comanda DOKU" : "Lo schermo del dissipatore";
@@ -890,6 +906,27 @@ $("scProva").onclick = async () => { await api.cs2_finta(!S.cs2.finta); S = awai
 $("scSi").onclick = () => schermo({attivo: !S.schermo.attivo});
 $("scLuce").oninput = e => schermo({luce: +e.target.value});
 $("scTit").oninput = e => schermo({titoli: e.target.value}); $("scVal").oninput = e => schermo({valori: e.target.value});
+/* I giri: li misura la scheda madre, non il dissipatore */
+const rpm = n => n ? `${n.toLocaleString("it-IT", {useGrouping: "always"})} RPM` : "ferma";
+function mostraGiri(g) {
+  const va = !!g.prese; $("giSi").hidden = g.pronto; $("giN").hidden = $("giD").hidden = !va;
+  $("giT").textContent = !g.pronto ? "Li misura la scheda madre. Windows chiede il permesso una volta sola. DOKU legge e basta: non cambia la velocità."
+    : va ? "Per vederli sul dissipatore scegli Giri della pompa o Giri delle ventole in una delle sei scritte."
+    : !g.errore ? "Leggo i giri dalla scheda madre…" : g.errore.startsWith("chip non conosciuto") ? "Su questa scheda madre DOKU non sa ancora leggere i giri. Manda il rapporto da Le tue luci." : "Non riesco a leggere i giri. Riprovo da solo; se resta così, manda il rapporto da Le tue luci.";
+  if (!va) return;
+  $("giP").textContent = rpm(g.pompa); $("giV").textContent = g.ventole ? rpm(g.ventole) : "ferme";
+  for (const [id, k] of [["giSP", "pompa"], ["giSV", "ventole"]]) {
+    const s = $(id); if (!s.children.length) { s.append(el("option", {value: -1, textContent: "Automatica"}), ...g.prese.map((_, i) => el("option", {value: i}))); s.onchange = () => schermo({[k]: +s.value}); }
+    g.prese.forEach((n, i) => { const t = `Presa ${i + 1}: ${n ? rpm(n) : "vuota o ferma"}`, o = s.children[i + 1]; if (document.activeElement !== s && o.textContent !== t) o.textContent = t; });
+    if (document.activeElement !== s) s.value = S.schermo[k];
+  }
+}
+$("giSi").onclick = async () => {
+  const b = $("giSi"); b.disabled = true; toast("Windows chiede il permesso: scegli Sì");
+  const e = await api.schermo_giri_attiva().catch(() => "Qualcosa non ha funzionato. Riprova."); b.disabled = false;
+  S = await api.stato(); mostra(); toast(e || "Fatto: leggo i giri");
+};
+async function guardaGiri() { for (;;) { if (pagina === "schermo" && !document.hidden) await api.schermo_giri().then(mostraGiri).catch(() => {}); await pausa(1000); } }
 async function guardaSchermo() {              // solo mentre la sezione è aperta
   for (;;) {
     if (pagina === "schermo" && S.schermo.trovato && !document.hidden && !carico) {
@@ -1213,7 +1250,7 @@ async function parti() {
   S = await api.stato(); tinta(); costruisci(); costruisciMusica(); vetri(); mostra(); requestAnimationFrame(giro); gioco();
   const daFare = await api.guida_da_fare(); if (daFare) novita.poi = () => guida(daFare);
   if (S.entrata && !calmo.matches) { entrata.poi = premio; entrata(); } else { document.body.classList.remove("attesa"); premio(); }
-  effettiCs(await api.cs2_effetti()); effettiMusica(); api.schermo_mini().then(m => { miniSc = m; mostra(); }); guardaSchermo();
+  effettiCs(await api.cs2_effetti()); effettiMusica(); api.schermo_mini().then(m => { miniSc = m; mostra(); }); guardaSchermo(); guardaGiri();
   versione(); setInterval(versione, 15000);
   setInterval(async () => { if (document.hidden || inAttesa()) return; const n = await api.stato(); if (!inAttesa()) { S = n; mostra(); } }, 1000);
 }

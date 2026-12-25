@@ -1,5 +1,14 @@
 [
   {
+    "titolo": "I giri del ROG RYUO IV",
+    "voci": [
+      "Nella sezione Schermo premi Leggi i giri: vedi gli RPM della pompa e delle ventole.",
+      "Windows chiede il permesso una volta sola. DOKU legge e basta, non cambia la velocità.",
+      "Puoi metterli anche sul dissipatore: scegli Giri della pompa o Giri delle ventole in una delle sei scritte.",
+      "Se i numeri non tornano, apri Numeri sbagliati? e scegli la presa giusta."
+    ]
+  },
+  {
     "titolo": "Le strisce Tuya si trovano meglio",
     "voci": [
       "Se Windows blocca la ricerca, DOKU ora prova anche in un altro modo. Va bene anche col PC collegato col cavo.",

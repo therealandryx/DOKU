@@ -7,6 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from lettore.crea import crea
+
 QUI = Path(__file__).resolve().parent
 VERSIONE = int(sys.argv[1]) if len(sys.argv) > 1 else 0          # 0 = di prova
 DOVE = Path(sys.argv[2] if len(sys.argv) > 2 else QUI).resolve()
@@ -32,6 +34,7 @@ with tempfile.TemporaryDirectory() as t:
         shutil.copy2(adb / f, d / "adb")
     print(subprocess.run([str(d / "adb" / "adb.exe"), "version"], check=True, capture_output=True, text=True).stdout)
     shutil.copy2(QUI / "DOKU.exe.config", d)
+    crea(d / "lettore")                                   # il lettore dei giri del dissipatore
     shutil.copytree(QUI / "licenze", d / "licenze")
     (d / "versione.txt").write_text(str(VERSIONE), "utf-8")
     (d / "LEGGIMI.txt").write_text((QUI / "LEGGIMI.txt").read_text("utf-8"), "utf-8-sig")

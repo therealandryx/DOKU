@@ -20,15 +20,16 @@ import uuid
 import winreg
 from pathlib import Path
 
+import giri
 import hid                                               # qui in cima: alla chiusura di Python si libera dopo il filo di Schermo (vedi atexit)
 
 PRODOTTO, MARCHE = 0x1C76, (0x0B05, 0x1C75)              # la marca cambia con la versione del firmware, il prodotto no
 PEZZO = 1024                                             # un messaggio più lungo viene buttato via senza dirlo
 CARTELLA = "/sdcard/pcMedia/"
 FABBRICA = [f"RYUO_IV_HW_Info_0{i}.mp4" for i in range(1, 6)]
-SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization")
+SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization", *giri.VOCI)
 BASE = {"attivo": False, "sfondo": FABBRICA[0], "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
-        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome"}
+        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
 FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
 INFO = re.compile(r"doku_info_[0-9a-f]{6}\.jar")             # il programmino che scrive le info, in info/
@@ -46,6 +47,7 @@ def pulisci(s):
     colore = lambda k: s[k].lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", str(s[k])) else BASE[k]
     return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
             "sfondo": s["sfondo"] if s["sfondo"] in FABBRICA or s["sfondo"] in [m["file"] for m in miei] else FABBRICA[0],
+            **{k: s[k] if type(s[k]) is int and -1 <= s[k] < 7 else -1 for k in ("pompa", "ventole")},
             "titoli": colore("titoli"), "valori": colore("valori"), "luce": max(5, min(100, int(s["luce"]))) if isinstance(s["luce"], (int, float)) else 85,
             "fuso": s["fuso"] if re.fullmatch(r"[A-Za-z_+\-0-9/]{1,40}", str(s["fuso"])) else BASE["fuso"]}
 
@@ -370,6 +372,7 @@ class Schermo:
         self.trovato, self.collegato, self.errore, self.firmware = False, False, "", ""
         self.h, self.n, self.sens, self.vivo = None, 0, None, True
         self.errore_cs2 = ""
+        self.giri, self._rpm = giri.Giri(), {}           # _rpm: gli ultimi giri mandati allo schermo
         self._fai, self._sveglia, self._carico = set(), threading.Event(), bytearray()
         self.lock = threading.Lock()
         self.cs2 = lambda: None                          # chi dà i dati della partita
@@ -450,7 +453,7 @@ class Schermo:
         return v
 
     def stato(self):
-        return {**{k: v for k, v in self.imp.items() if k != "fuso"}, "in_cs2": self._cs is not None, "film": [len(self.pronti), self.quanti], "film_errore": self.errore_cs2, "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA}
+        return {**{k: v for k, v in self.imp.items() if k != "fuso"}, "in_cs2": self._cs is not None, "film": [len(self.pronti), self.quanti], "film_errore": self.errore_cs2, "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA, "giri": self.giri.stato(self.imp)}
 
     def righe(self):
         """Per il rapporto."""
@@ -463,6 +466,7 @@ class Schermo:
                 f"  firmware: {self.firmware or 'non letto'}, messaggi: {self.n}, ultimo errore: {self.errore or 'nessuno'}",
                 f"  adb: {adb}, sfondo: {self.imp['sfondo']}, sfondi tuoi: {len(self.imp['miei'])}",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
+                f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}",
                 f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}"]
 
     # ---- il filo che parla con lo schermo
@@ -482,7 +486,9 @@ class Schermo:
     def _scritte(self):
         i = self.imp
         pulito = any(m["file"] == i["sfondo"] and m.get("pulito") for m in i["miei"])
-        return {"id": "Customization", "sysinfoDisplay": [""] * 6 if pulito else i["scritte"],
+        # se i giri non si sanno, via la scritta: lo schermo terrebbe sotto il numero di prima, come fosse vero
+        scritte = [""] * 6 if pulito else [x if giri.VOCI.get(x, "") in ("", *self._rpm) else "" for x in i["scritte"]]
+        return {"id": "Customization", "sysinfoDisplay": scritte,
                 "settings": {"titleColor": i["titoli"], "contentColor": i["valori"], "filter": {"value": None, "opacity": 100}, "badges": []}}
 
     # ---- CS2: un'animazione per ogni momento della partita, e sei scritte che cambiano dal vivo.
@@ -612,6 +618,11 @@ class Schermo:
                             self._togli_orfani()
                 elif not self.imp["attivo"]:
                     self._chiudi(True)
+                if self.h:
+                    rpm = self.giri.leggi(self.imp)
+                    if rpm.keys() != self._rpm.keys():
+                        self._fai.add("scritte")
+                    self._rpm = rpm
                 gioca = bool(self.h) and self._giro_cs2()
                 if self.h:
                     with self.lock:
@@ -629,7 +640,7 @@ class Schermo:
                             self._manda("brightness", {"value": self.imp["luce"]})
                     if time.monotonic() - dati >= 0.95 or "tutto" in fai:      # senza questi, dopo 10 secondi lo schermo torna com'era
                         dati = time.monotonic()
-                        self._manda("all", self.sens.leggi())
+                        self._manda("all", {**self.sens.leggi(), "fans": [{"onBoard": True, "name": v[10:], "value": self._rpm[k]} for v, k in giri.VOCI.items() if k in self._rpm]})
                     self._ascolta()
                     self.collegato, self.errore = True, ""
             except Exception as e:                       # staccato, addormentato, occupato: si riprova

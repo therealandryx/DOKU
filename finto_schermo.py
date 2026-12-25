@@ -14,6 +14,7 @@ import schermo
 class Usb:
     """Controlla ogni messaggio. Senza notizie per 10 secondi torna allo standby, come quello vero."""
     def __init__(self):
+        self.dati = None
         self.visti, self.config, self.luce, self.ultimo, self.aperti, self.sbagliati, self.coda = [], None, 85, 0.0, 0, [], []
 
     def open(self):
@@ -41,6 +42,8 @@ class Usb:
             self.config = d["waterBlockScreen"]["id"]
             self.luce = d["waterBlockScreen"]["brightness"]
             self.partito = time.monotonic()
+        elif r == "all":
+            self.dati = d
         elif r == "preset":
             self.config = {**self.config, **d}
         elif r == "brightness":
@@ -90,7 +93,8 @@ class AdbFinto:
                     d.text(p, x[10:] if x.startswith("Fan Speed ") else x, u.config["settings"]["titleColor"], piccolo)
                     v = u.config["settings"]["contentColor"]
                     if not (len(v) == 9 and v[1:3] == "00"):                 # #AARRGGBB trasparente
-                        d.text((p[0], p[1] + 80), "42RPM" if x.startswith("Fan") else "42", v, grande)
+                        fan = {"Fan Speed " + q["name"]: q["value"] for q in (u.dati or {}).get("fans", [])}
+                        d.text((p[0], p[1] + 80), f"{fan.get(x, '?')}RPM" if x.startswith("Fan") else "42", v, grande)
         else:
             d.text((800, 480), "STANDBY", "#666", grande)
         if self.info and self.info_rotta != "invisibile":
@@ -208,6 +212,31 @@ class AdbFinto:
                         return
             except (OSError, AssertionError, ValueError):
                 return
+
+
+class PermessoFinto:
+    """Al posto di permesso.py e del lettore dei giri: scrive giri.txt come lettore/Giri.cs."""
+    def __init__(self, dato=False):
+        self.dato, self.risposta, self.testo, self.partito = dato, True, "ok D802 640,1210,0,815,0,0,{pompa}\n", False
+        self.file = Path(tempfile.mkdtemp()) / "giri.txt"
+
+    def giri_pronto(self):
+        return self.dato
+
+    def giri_chiedi(self):
+        self.dato = self.risposta
+        return self.risposta
+
+    def giri_avvia(self):
+        if not self.partito:
+            self.partito = True
+            threading.Thread(target=self._scrive, daemon=True).start()
+        return True
+
+    def _scrive(self):
+        while self.partito:
+            self.file.write_text(self.testo.replace("{pompa}", str(2800 + int(time.time()) % 60)), "utf-8")
+            time.sleep(0.5)
 
 
 def monta():

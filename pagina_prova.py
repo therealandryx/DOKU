@@ -14,6 +14,8 @@ USB, ADB = finto_schermo.monta()
 finto_mouse.monta()
 finta_striscia.Striscia()
 motore.tuya.cerca, motore.tuya.porte = lambda solo=None, secondi=8: {}, lambda reti=None: ["127.0.0.1"]
+motore.schermo.giri.permesso = finto_schermo.PermessoFinto()      # mai il permesso vero
+motore.schermo.giri.FILE = motore.schermo.giri.permesso.file
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None

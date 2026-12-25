@@ -12,6 +12,7 @@ import aggiorna
 import bolt
 import cs2
 import finestra
+import giri
 import msi
 import musica
 import permesso
@@ -278,6 +279,24 @@ class Api:
         self._m.schermo.imposta(dati)
         self._m.salva()
 
+    def schermo_giri(self):
+        s = self._m.schermo
+        return s.giri.stato(s.imp)
+
+    def schermo_giri_attiva(self):
+        """Chiede il permesso, poi mette i giri nelle scritte rimaste vuote. Restituisce "" o cosa non è andato."""
+        s = self._m.schermo
+        if ram.manca_pawnio():
+            return "Manca PawnIO, il componente che legge la scheda madre. Accendi prima la RAM dal controllo guidato."
+        if not s.giri.attiva():
+            return "Windows non ha dato il permesso. Riprova e scegli Sì."
+        scritte = list(s.imp["scritte"])
+        for v in giri.VOCI:
+            if v not in scritte and "" in scritte:
+                scritte[scritte.index("")] = v
+        self.schermo_imposta({"scritte": scritte})
+        return ""
+
     def schermo_mini(self):
         return self._m.schermo.mini()
 
@@ -326,6 +345,8 @@ def main():
         sys.exit(0 if permesso.installa(sys.argv[-1], _exe().parent) else 1)
     if "--ram-togli" in sys.argv:
         sys.exit(0 if permesso.disinstalla() else 1)
+    if "--giri-installa" in sys.argv:
+        sys.exit(0 if permesso.giri_installa(sys.argv[-1], APP) else 1)
     if "--installa" in sys.argv:
         return aggiorna.installa(*sys.argv[2:5])
     k, u = ctypes.windll.kernel32, ctypes.windll.user32
