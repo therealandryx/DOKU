@@ -9,7 +9,11 @@ import hid
 
 MARCA, CAVO, RICEVITORE = 0x2F0E, 0x0204, 0x0203
 PROFILO, VERSIONE, LEGGI, SCRIVI = 0x01, 0x03, 0x07, 0x08
-LUCE, FISSA = 0x01, 1
+LUCE = 0x01
+# Le animazioni le muove il mouse da solo, quindi si scrivono una volta: (numero, 1 = colore scelto, 2 = arcobaleno).
+# Fuori la luce al clic: cliccando in fretta lampeggerebbe più di 3 volte al secondo.
+ANIMAZIONI = {"respiro": (2, 1), "battito": (4, 1), "arcobaleno": (3, 2)}
+VELOCI = (9, 5)                                          # lenta, normale (di fabbrica). Più basso = più veloce: sotto 5 mai, non si sa quanti lampi fa
 VALORI = {1: 3, 2: 5, 3: 5, 4: 5, 5: 7}                  # quanti valori ha ogni effetto: fissa, respiro, dissolvenza, battito, al clic
 MINIMO = {CAVO: (1, 6, 7), RICEVITORE: (0, 81, 2)}       # sotto queste versioni anche Fnatic OP si rifiuta e chiede di aggiornare
 PAUSA = 3                                                # secondi tra un salvataggio e l'altro
@@ -91,11 +95,16 @@ def _salva(h, profilo, luce):
         raise Guaio("Il mouse non ha preso il colore. Manda il rapporto ad Andrea.")
 
 
-def colora(rgb, prima, ricorda):
-    """Mette un colore fisso. Prima di scrivere passa a ricorda() com'era ogni profilo toccato, {profilo: luce}: serve a rimetti()."""
+def metti(effetto, rgb, veloce, prima, ricorda):
+    """Mette un colore fermo ("fisso") o un'animazione. Prima di scrivere passa a ricorda() com'era ogni profilo toccato, {profilo: luce}: serve a rimetti()."""
     rgb = [max(0, min(255, int(x))) for x in rgb]
     if len(rgb) != 3:
         raise ValueError(rgb)
+    if effetto in ANIMAZIONI:
+        numero, tinta = ANIMAZIONI[effetto]
+        luce = [numero, tinta, VELOCI[bool(veloce)], *rgb]
+    else:
+        luce = [1, *rgb]
 
     def fai(h):
         p = _chiedi(h, PROFILO)[0]
@@ -104,7 +113,7 @@ def colora(rgb, prima, ricorda):
         com_era = _luce(h, p)
         if str(p) not in prima:
             ricorda({**prima, str(p): com_era})
-        _salva(h, p, [FISSA, *rgb])
+        _salva(h, p, luce)
     _con_mouse(fai)
 
 

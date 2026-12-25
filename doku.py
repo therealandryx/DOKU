@@ -137,9 +137,9 @@ class Api:
         """None se non c'è, altrimenti se si può rimettere com'era."""
         return {"cambiato": bool(self._m.imp["mouse"])} if bolt.trova() else None
 
-    def mouse_colora(self, rgb):
+    def mouse_metti(self, effetto, rgb, veloce):
         """Scrive nella memoria del mouse: solo quando l'utente preme il pulsante. Restituisce l'errore, o niente."""
-        return self._mouse(lambda: bolt.colora(rgb, self._m.imp["mouse"], self._mouse_ricorda))
+        return self._mouse(lambda: bolt.metti(effetto, rgb, veloce, self._m.imp["mouse"], self._mouse_ricorda))
 
     def mouse_rimetti(self):
         return self._mouse(lambda: self._mouse_ricorda(bolt.rimetti(self._m.imp["mouse"])))

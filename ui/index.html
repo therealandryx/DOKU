@@ -162,6 +162,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .punti label{display:flex;align-items:center;gap:8px;font-size:14px}
 .punti select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
 .punti .tre{display:flex;gap:8px}
+.rotella{width:14px;height:34px;border-radius:7px;flex:none}
 .punti input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
 .punti input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .punti input[type=color]::-webkit-color-swatch{border:0;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff2e}
@@ -687,18 +688,34 @@ function rigaLuce(l) {
   return r;
 }
 
-/* Mouse Fnatic BOLT: il colore si scrive nella sua memoria, quindi solo quando si preme il pulsante */
+/* Mouse Fnatic BOLT: si scrive nella sua memoria, quindi solo quando si preme il pulsante. Le animazioni poi le muove lui */
+const MOUSE = {fisso: ["Colore fermo", 1, 0, "La rotella resta del colore che scegli."], respiro: ["Respiro", 1, 1, "Il colore si accende e si spegne piano."],
+  battito: ["Battito", 1, 1, "Due colpi e una pausa, come un cuore."], arcobaleno: ["Arcobaleno", 0, 1, "Passa da solo per tutti i colori."]};
+function rotella(k, c, t) {                                /* un'idea dell'effetto: i tempi veri li decide il mouse */
+  const colpo = (x, a) => Math.exp(-(((x - a) / .07) ** 2)), x = t % 1, h = i => { const q = (t * 6 + i) % 6; return 255 * Math.max(0, Math.min(1, Math.abs(q - 3) - 1)); };
+  if (k === "arcobaleno") return [h(0), h(4), h(2)];
+  const f = k === "respiro" ? .5 - .5 * Math.cos(2 * Math.PI * t) : k === "battito" ? Math.max(colpo(x, .2), .7 * colpo(x, .45)) : 1;
+  return c.map(v => v * (.08 + .92 * f));
+}
 async function vediMouse() {
   let m; try { m = await api.mouse(); } catch { return; }
   if (!m) return $("mouse").replaceChildren();
   if ($("mouse").firstChild) return $("mouse").firstChild.agg(m);
-  const c = el("input", {type: "color", ariaLabel: "Colore della rotella del mouse", value: esa(S.scena.colori[0])});
+  const scelta = el("select", {onchange: () => vedi()}, ...Object.entries(MOUSE).map(([k, v]) => el("option", {value: k, textContent: v[0]})));
+  const c = el("input", {type: "color", ariaLabel: "Colore della rotella del mouse", value: esa(S.scena.colori[0])}), cL = el("label", {}, "Colore", c);
+  const vel = el("select", {}, el("option", {value: "1", textContent: "Normale"}), el("option", {value: "0", textContent: "Lenta"})), vL = el("label", {}, "Velocità", vel);
+  const luce = el("i", {className: "rotella", title: "Anteprima"}), testo = el("p"); luce.setAttribute("aria-hidden", "true");
   const metti = el("button", {type: "button", className: "sec", textContent: "Metti sul mouse"}), torna = el("button", {type: "button", className: "sec", textContent: "Rimetti com'era"});
+  const vedi = () => { const [, col, v, t] = MOUSE[scelta.value]; cL.hidden = !col; vL.hidden = !v; testo.textContent = t + " Resta salvato nel mouse e non segue scene, Musica e CS2: ogni cambio consuma un po' la sua memoria. Prima di premere chiudi Fnatic OP."; };
   const fai = async (chiama, fatto) => { metti.disabled = torna.disabled = true; try { toast(await chiama() || fatto); } catch { toast("Non riesco a parlare col mouse: riprova"); } finally { metti.disabled = torna.disabled = false; vediMouse(); } };
-  metti.onclick = () => fai(() => api.mouse_colora(daEsa(c.value)), "Fatto: guarda la rotella del mouse"); torna.onclick = () => fai(() => api.mouse_rimetti(), "Il mouse ha di nuovo la luce di prima");
+  metti.onclick = () => fai(() => api.mouse_metti(scelta.value, daEsa(c.value), vel.value === "1"), "Fatto: guarda la rotella del mouse"); torna.onclick = () => fai(() => api.mouse_rimetti(), "Il mouse ha di nuovo la luce di prima");
   const r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: "Fnatic BOLT"}), el("small", {textContent: "Mouse, 1 punto luce nella rotella"})),
-    el("div", {className: "punti"}, el("label", {}, "Colore", c), metti, torna, el("p", {textContent: "Il colore resta salvato nel mouse. Non segue scene, Musica e CS2: ogni cambio consuma un po' la sua memoria. Prima di premere chiudi Fnatic OP."})));
-  r.agg = x => { torna.hidden = !x.cambiato; }; r.agg(m); $("mouse").replaceChildren(r);
+    el("div", {className: "punti"}, luce, el("label", {}, "Animazione", scelta), cL, vL, metti, torna, testo));
+  let fase = 0, prima = 0;
+  const giro = t => { if (!r.isConnected) return; requestAnimationFrame(giro); if (pagina !== "luci" || t - prima < 30) return;
+    const giri = {respiro: 4, battito: 2, arcobaleno: 6}[scelta.value] || 1; fase += Math.min(.1, (t - prima) / 1000) / giri / (vel.value === "1" ? 1 : 1.8); prima = t;
+    const q = css(rotella(scelta.value, daEsa(c.value), calmo.matches ? {respiro: .5, battito: .2}[scelta.value] || 0 : fase)); luce.style.background = q; luce.style.boxShadow = `0 0 16px ${q}`; };
+  r.agg = x => { torna.hidden = !x.cambiato; }; r.agg(m); vedi(); $("mouse").replaceChildren(r); requestAnimationFrame(giro);
 }
 
 /* ---- CS2: finché comanda lui, i colori della striscia arrivano dal motore ---- */
