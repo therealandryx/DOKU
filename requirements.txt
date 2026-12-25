@@ -11,3 +11,4 @@ tinytuya==1.22.0
 cryptography==51.0.1
 requests==2.34.2
 colorama==0.4.6
+certifi==2026.11.20

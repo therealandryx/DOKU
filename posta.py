@@ -1,5 +1,5 @@
 """I messaggi e le GIF che arrivano dal programma di Andrea (Andryx Live Studio) e si vedono sul dissipatore per 10 secondi.
-Passano da ntfy.sh, un servizio pubblico: per questo sono cifrati, e chi non ha il codice non può né leggerli né mandarne.
+Passano da ntfy.sh, un servizio pubblico, o arrivano dal PC di Andrea e da lì passa solo l'indirizzo: in tutti e due i casi sono cifrati, e chi non ha il codice non può né leggerli né mandarne.
 Il codice nasce qui e arriva ad Andrea con un annuncio che solo il suo programma sa aprire (ANDREA è la sua chiave pubblica).
 È una sorpresa: la finestra non ne parla finché non arriva il primo messaggio. Da lì in poi c'è il pulsante per spegnerli, e deve restare.
 Si collega solo se c'è il dissipatore. Dal PC non esce altro che l'annuncio e se il messaggio si è visto (con quanto i colori dello schermo somigliano a quelli del messaggio, mai la foto). Mai il codice in stato(), nel rapporto o nel repository.
@@ -8,11 +8,14 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import secrets
+import ssl
 import threading
 import time
 import urllib.request
 
+import certifi
 import numpy as np
 
 SITO = "https://ntfy.sh"
@@ -22,6 +25,8 @@ ANDREA = int(
     "d01333552d370127f7eeb9f1131ba936c1ef1599a298f96ae1a297389e2a3b3e4d1198e006ab2980ee1bd588cdeac301f7538885bbc1702e199a33c5cd2752b2"
     "e14a4863064ebca081d9d36a52807e9eb80c2c865cb012037eb64da7a9a5f813eeb5fd44e67bb0a29d33c6f41eb0e8231971e0e70cf242ee3fa79de548bd7aed", 16)
 ANNUNCI = "doku" + hashlib.sha256(b"annunci" + ANDREA.to_bytes(256, "big")).hexdigest()[:40]
+DIRETTO = re.compile(r"https://[a-z0-9\-]+\.trycloudflare\.com/[\w\-]{20,64}")      # il PC di Andrea, con un indirizzo che dura un minuto
+MASSIMO_DIRETTO = 12_000_000
 MASSIMO = 2_100_000                                      # byte: il servizio ne accetta circa 2 milioni
 
 
@@ -133,18 +138,25 @@ class Posta:
 
     def _arrivato(self, giro, codice, m):
         url = str((m.get("attachment") or {}).get("url", ""))
-        if giro != self._giro or m.get("id") in self._visti or not url.startswith(SITO + "/file/"):
+        if giro != self._giro or m.get("id") in self._visti:
             return
         self._visti = [*self._visti[-50:], m.get("id")]
-        with urllib.request.urlopen(url, timeout=30) as r:
-            busta = r.read(MASSIMO + 1)
-        dati = apri(codice, "video", busta) if len(busta) <= MASSIMO else None
+        if url.startswith(SITO + "/file/"):
+            with urllib.request.urlopen(url, timeout=30) as r:
+                busta = r.read(MASSIMO + 1)
+            dati = apri(codice, "video", busta) if len(busta) <= MASSIMO else None
+        else:
+            busta = self._dal_pc(codice, m)
+            dati = apri(codice, "video", busta) if busta else None
         if dati is None or busta[:24] in self._visti:    # non è di Andrea, oppure è una copia di uno già visto
             return
         self._visti.append(busta[:24])
         testa, video = dati.split(b"\n", 1)
         self.arrivati += 1
         testa = json.loads(testa)
+        if testa["id"] in self._visti:                   # lo stesso messaggio, arrivato per tutte e due le strade
+            return
+        self._visti.append(testa["id"])
         id, imp = testa["id"], bytes.fromhex(str(testa.get("impronta") or ""))
         imp = np.frombuffer(imp, np.uint8).reshape(6, 12, 3).astype(float) if len(imp) == 216 else None
         self._rispondi(codice, id, "arrivato")
@@ -152,6 +164,36 @@ class Posta:
         if esito not in ("spento", "errore"):
             self.primo()
         self._rispondi(codice, id, esito, self.misure())
+
+    def _dal_pc(self, codice, m):
+        """La busta presa direttamente dal PC di Andrea, o None. Se non riesce lo dice, e lui la rimanda da ntfy.sh."""
+        try:
+            d = json.loads(apri(codice, "link", base64.b64decode(str(m.get("message", "")), validate=True)) or b"{}")
+        except ValueError:
+            return None
+        id, url = str(d.get("id", "")), str(d.get("url", ""))
+        if not DIRETTO.fullmatch(url) or id in self._visti:
+            return None
+        self._rispondi(codice, id, "scarico")
+        fine, sicuro = time.monotonic() + 35, ssl.create_default_context()
+        sicuro.load_verify_locations(certifi.where())    # Windows non ha sempre tutti i certificati
+        while time.monotonic() < fine:
+            try:
+                q = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(q, timeout=10, context=sicuro if url.startswith("https:") else None) as r:
+                    b = bytearray()
+                    while p := r.read(65536):
+                        b += p
+                        if len(b) > MASSIMO_DIRETTO or time.monotonic() > fine:
+                            raise ValueError("troppo grande o troppo lento")
+                return bytes(b)
+            except ValueError:
+                break
+            except OSError as e:                         # l'indirizzo è nuovo: a volte ci vuole qualche secondo perché si trovi
+                self.errore = f"{type(e).__name__}: {e}"[:120]
+                time.sleep(2)
+        self._rispondi(codice, id, "nonriesco")
+        return None
 
     @staticmethod
     def _rispondi(codice, id, esito, misure=""):
