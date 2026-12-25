@@ -278,6 +278,22 @@ class Adb:
         except (OSError, ValueError):
             return None
 
+    def riavvia(self):
+        """Riaccende solo lo schermo del dissipatore, come staccargli la corrente. La pompa non c'entra: la comanda la scheda madre."""
+        with self._schermo() as s:
+            self._chiedi(s, "reboot:")
+
+    def acceso(self):
+        """Da quanti secondi è acceso."""
+        return float(self.esegui("cat /proc/uptime").split()[0])
+
+    def diario(self):
+        """Per il rapporto: cosa dice di sé lo schermo. Si legge soltanto. Via i numeri di serie."""
+        t = self.esegui("echo acceso da $(cat /proc/uptime); df -h /sdcard | tail -n 1; ls -l /sdcard/pcMedia/; echo programmi:; ps -A | grep baiyi; echo diario:; "
+                        "tail -n 60 /sdcard/catchlog/log/home_log.txt | cut -c1-240; echo errori:; logcat -d -t 300 '*:E' | tail -n 25 | cut -c1-240").decode("utf-8", "replace")
+        t = re.sub(r"(?i)(serial\w*|\bsn)(\W{1,4})[\w\-]+", r"\1\2...", t)
+        return [re.sub(r"\b(?=\w*\d)[A-Z0-9]{10,}\b", "...", r.strip()) for r in t.splitlines() if r.strip()][:200]
+
     def dispositivi(self):
         """Per il rapporto: cosa vede adb, senza numeri di serie."""
         with self._apri() as s:
@@ -411,6 +427,7 @@ class Schermo:
             self._neon = {}
         self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
         self._neon_vuole = ("", 0.0)
+        self._ripeti, self._ricomincia, self._sentito, self.risposte = [], False, 0.0, 0    # quando rimandare lo sfondo; le risposte dello schermo
         self._ultimo, self.errore_sfondo = ("", 0.0), ""                                  # (video mandato allo schermo, quando)
         self.misure = ""                                 # del controllo sull'ultimo messaggio, per capire cosa non va
         self._visita, self._posta = None, threading.Lock()     # il messaggio in vista adesso; uno alla volta
@@ -500,6 +517,31 @@ class Schermo:
             self._visita = None
             self._togli_poi(nome)
             return v["esito"]
+
+    def riavvia(self):
+        """Restituisce "" o cosa non è andato."""
+        try:
+            self.adb.riavvia()
+        except (OSError, subprocess.SubprocessError) as e:
+            self.errore = str(e)[:120]
+            return "Non riesco a riavviarlo. Spegni il PC, stacca la corrente per 30 secondi e riaccendi."
+        self._ricomincia = True
+        self._sveglia.set()
+        return ""
+
+    def _appena_acceso(self):
+        """Lo schermo risponde all'USB prima di essere pronto: uno sfondo mandato in quel momento va perso. Se si è acceso da poco, lo rimando."""
+        for _ in range(8):
+            try:
+                da = self.adb.acceso()
+                break
+            except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+                time.sleep(2)
+        else:
+            return
+        if da < 120:
+            ora = time.monotonic()
+            self._ripeti = [ora + 8, ora + 20, ora + 40]
 
     def _con_calma(self, nome, quanto):
         """Aspetta il file appena copiato. Se il controllo non riesce si prova lo stesso: uno sfondo non deve restare fermo per questo."""
@@ -655,6 +697,10 @@ class Schermo:
             sopra = ", ".join(f"{n} {b}" for n, b in self.adb.grandezze().items()) if self.trovato else ""
         except Exception as e:
             adb, sopra = f"{type(e).__name__}: {e}"[:120], ""
+        try:
+            diario = self.adb.diario() if self.trovato else []
+        except (OSError, subprocess.SubprocessError) as e:
+            diario = [f"{type(e).__name__}: {e}"[:120]]
         muove = "non provato"
         if self.collegato and (a := self.adb.macchie()) is not None:       # due foto: dicono se il video va o è bloccato
             time.sleep(1)
@@ -664,9 +710,11 @@ class Schermo:
                 f"  firmware: {self.firmware or 'non letto'}, messaggi: {self.n}, ultimo errore: {self.errore or 'nessuno'}",
                 f"  adb: {adb}, sfondo: {self.imp['sfondo']}, sfondi tuoi: {len(self.imp['miei'])}",
                 f"  ultimo sfondo mandato: {self._ultimo[0] or 'nessuno'}, {time.monotonic() - self._ultimo[1]:.0f} s fa, errore: {self.errore_sfondo or 'nessuno'}, si muove: {muove}",
+                f"  risposte dello schermo: {self.risposte}, l'ultima {time.monotonic() - self._sentito:.0f} s fa",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
                 f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}",
-                f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}"]
+                f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}",
+                "  dal diario dello schermo:", *(f"    {r}" for r in diario)]
 
     # ---- il filo che parla con lo schermo
     def _manda(self, risorsa, dati=None):
@@ -681,6 +729,7 @@ class Schermo:
         while p := self.h.read(PEZZO):
             b += bytes(p)
         for r in risposte(bytes(b)):
+            self._sentito, self.risposte = time.monotonic(), self.risposte + 1
             if m := re.search(r'"firmware":\s*"([\w.\-]{1,20})"', r):
                 self.firmware = m[1]
 
@@ -806,6 +855,10 @@ class Schermo:
         while self.vivo:
             try:
                 ora = time.monotonic()
+                if self._ricomincia:                     # si sta riavviando: ci si ricollega quando torna
+                    self._ricomincia, self.errore = False, "lo schermo si riavvia"
+                    self._chiudi(False)
+                    cerca = ora + 8
                 if self.h is None:
                     if ora >= cerca:
                         cerca = ora + (5 if self.trovato or self.imp["attivo"] else 15)
@@ -819,6 +872,8 @@ class Schermo:
                             time.sleep(0.4)
                             self._fai, self._cs, self.pronti = {"tutto"}, None, {}
                             self._neon_ora, self._neon_su = "", set()
+                            self._ripeti = []
+                            threading.Thread(target=self._appena_acceso, daemon=True).start()
                             self._togli_orfani()
                 elif not self.imp["attivo"]:
                     self._chiudi(True)
@@ -828,6 +883,12 @@ class Schermo:
                     if rpm.keys() != self._rpm.keys():
                         self._fai.add("scritte")
                     self._rpm = rpm
+                    if self._ripeti and ora >= self._ripeti[0] and not self._visita:
+                        self._ripeti = self._ripeti[1:]
+                        if self._cs is not None:
+                            self._cs = {"file": None, "testi": None, "quando": 0.0}
+                        else:
+                            self._fai.add("tutto")
                 visita = bool(self.h) and self._giro_visita()
                 gioca = bool(self.h) and not visita and self._giro_cs2()
                 if self.h:

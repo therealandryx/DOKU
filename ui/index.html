@@ -409,6 +409,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
         <div class="posti" id="scPosti"></div>
         <label class="sw"><input type="checkbox" id="scCs2">In partita mostra il gioco (CS2 o GTA VI)</label>
         <button class="sec" id="scProva"></button>
+        <button class="sec" id="scRiavvia" title="Se resta fermo su una schermata. Riaccende solo lo schermo: la pompa continua a girare">Riavvia lo schermo</button>
       </div>
     </div>
     <div class="giri">
@@ -1053,7 +1054,7 @@ function schermo(d) { Object.assign(S.schermo, d); const {attivo, sfondo, scritt
 function mostraSchermo() {
   const s = S.schermo;
   $("scT").textContent = !s.trovato ? "Schermo non collegato" : s.attivo ? "Lo schermo lo comanda DOKU" : "Lo schermo del dissipatore";
-  $("scP").textContent = !s.trovato ? "Non vedo più il ROG RYUO IV. Controlla il cavo USB del dissipatore." : s.attivo ? (s.collegato ? "Se uno sfondo o una scritta cambia da solo, chiudi ASUS Info Hub: lo sta comandando anche lui." : "Mi collego allo schermo…")
+  $("scP").textContent = !s.trovato ? "Non vedo più il ROG RYUO IV. Controlla il cavo USB del dissipatore." : s.attivo ? (s.collegato ? "Se uno sfondo o una scritta cambia da solo, chiudi ASUS Info Hub: lo sta comandando anche lui. Se resta fermo, premi Riavvia lo schermo." : "Mi collego allo schermo…")
     : "Qui sotto vedi cosa mostra adesso. Per cambiarlo, chiudi ASUS Info Hub e fallo comandare a DOKU. Quando smetti o chiudi DOKU, torna com'era.";
   $("scSi").textContent = s.attivo ? "Smetti di comandarlo" : "Comandalo da DOKU"; $("scSi").disabled = !s.trovato && !s.attivo;
   cursore($("scLuce"), s.luce); $("scLuceV").textContent = s.luce + "%";
@@ -1078,6 +1079,9 @@ function sfondo(file, nome, testo, img) {
 }
 $("scCs2").onchange = e => schermo({cs2: e.target.checked});
 $("scProva").onclick = async () => { await api.cs2_finta(!S.cs2.finta); S = await api.stato(); mostra(); };
+$("scRiavvia").onclick = async () => { const b = $("scRiavvia"); b.disabled = true; b.textContent = "Lo riavvio…";
+  const e = await api.schermo_riavvia().catch(() => "Non riesco a riavviarlo. Riprova."); toast(e || "Lo schermo si riavvia: torna tra circa un minuto");
+  await pausa(e ? 0 : 45000); b.disabled = false; b.textContent = "Riavvia lo schermo"; };
 $("scSi").onclick = () => schermo({attivo: !S.schermo.attivo});
 $("scLuce").oninput = e => schermo({luce: +e.target.value});
 $("scTit").oninput = e => schermo({titoli: e.target.value}); $("scVal").oninput = e => schermo({valori: e.target.value});

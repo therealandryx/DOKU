@@ -350,6 +350,9 @@ class Api:
         self.schermo_imposta({"scritte": scritte})
         return ""
 
+    def schermo_riavvia(self):
+        return self._m.schermo.riavvia()
+
     def schermo_mini(self):
         return self._m.schermo.mini()
 

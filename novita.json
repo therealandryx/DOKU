@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Riavvia lo schermo del dissipatore",
+    "voci": [
+      "Se il dissipatore resta fermo su una schermata, vai in Schermo e premi Riavvia lo schermo. La pompa continua a girare.",
+      "Quando lo schermo si è appena acceso, DOKU gli rimanda lo sfondo: prima poteva andare perso.",
+      "Il rapporto contiene anche il diario dello schermo, così si capisce perché si ferma."
+    ]
+  },
+  {
     "titolo": "Sfondi del dissipatore più sicuri",
     "voci": [
       "DOKU non cancella più un video mentre lo schermo del dissipatore lo sta ancora usando.",

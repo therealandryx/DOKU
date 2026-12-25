@@ -16,6 +16,7 @@ class Usb:
     def __init__(self):
         self.dati = None
         self.visti, self.config, self.luce, self.ultimo, self.aperti, self.sbagliati, self.coda = [], None, 85, 0.0, 0, [], []
+        self.acceso, self.sordo = time.monotonic() - 9999, 0.0                    # sordo: appena riacceso, fino a quando perde i comandi
         self.lasciati = {}                               # {video: quando ha smesso di vedersi}
 
     def open(self):
@@ -38,6 +39,9 @@ class Usb:
             self.sbagliati.append(repr(e))
             return -1
         self.visti.append((time.monotonic(), r, d))
+        self.coda.append(schermo.messaggio(1, r, {}))
+        if time.monotonic() < self.sordo:
+            return len(b)
         self.ultimo = time.monotonic()
         if r == "config":
             for x in (self.config or {}).get("media", []):
@@ -197,6 +201,18 @@ class AdbFinto:
                     elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_") and qui:
                         n = c.split("/pcMedia/")[1].split()[0]
                         s.sendall(b"OKAY" + (f"{len(self.file[n])} /sdcard/pcMedia/{n}\n".encode() if n in self.file else b""))
+                        return
+                    elif c == "reboot:" and qui:
+                        s.sendall(b"OKAY")
+                        u = self.usb
+                        u.config, u.presente, u.acceso, u.sordo = None, False, time.monotonic(), time.monotonic() + 18
+                        threading.Timer(6, lambda: setattr(u, "presente", True)).start()
+                        return
+                    elif c == "exec:cat /proc/uptime" and qui:
+                        s.sendall(b"OKAY" + f"{time.monotonic() - self.usb.acceso:.2f} 1.0\n".encode())
+                        return
+                    elif c.startswith("exec:echo acceso da ") and qui:
+                        s.sendall(b"OKAY" + b"acceso da 9 1\ndiario:\nserialNumber=ABC123XYZ config doku_neon0123456789.mp4 M7ZZ12345678\n")
                         return
                     elif c == "exec:ls /sdcard/pcMedia/" and qui:
                         s.sendall(b"OKAY" + "\n".join(self.file).encode())
