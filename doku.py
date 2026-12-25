@@ -41,7 +41,7 @@ class Api:
 
     def rapporto(self):
         ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe(),
-                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()]))
+                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"]))
         if ok:
             ram.apri_discord()
         return ok
@@ -181,7 +181,8 @@ class Api:
 
     def tuya_cerca(self):
         try:
-            return {"trovate": [{"id": k, **d} for k, d in tuya.cerca().items() if k not in self._m.tu]}
+            v, muti = tuya.cerca_tutto([l.striscia.ip for l in self._m.tu.values()])
+            return {"trovate": [*({"id": k, **d} for k, d in v.items() if k not in self._m.tu), *({"id": "", "ip": ip, "versione": ""} for ip in muti)]}
         except tuya.Guaio as e:
             return {"errore": str(e)}
 
@@ -189,7 +190,10 @@ class Api:
         chiave = str(chiave).strip()
         if len(chiave) != 16 or not chiave.isascii():
             return "La chiave è lunga 16 caratteri: ricontrolla di averla copiata tutta."
-        return self._m.tuya_aggiungi(str(id), chiave, str(nome).strip()[:40] or "Striscia Tuya", str(ip), str(versione))
+        id = str(id).strip()
+        if not 15 <= len(id) <= 30 or not id.isalnum():
+            return "Il Device ID non è giusto: sono circa 20 lettere e numeri, senza spazi."
+        return self._m.tuya_aggiungi(id, chiave, str(nome).strip()[:40] or "Striscia Tuya", str(ip), str(versione))
 
     def tuya_togli(self, id):
         self._m.tuya_togli(id)

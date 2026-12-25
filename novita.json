@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Le strisce Tuya si trovano meglio",
+    "voci": [
+      "Se Windows blocca la ricerca, DOKU ora prova anche in un altro modo. Va bene anche col PC collegato col cavo.",
+      "In quel caso ti chiede anche il Device ID, che trovi accanto alla chiave.",
+      "Se ancora non trova niente, premi Manda il rapporto."
+    ]
+  },
+  {
     "titolo": "Tasto Cerca aggiornamenti",
     "voci": [
       "In fondo a Le tue luci c'è Cerca aggiornamenti: se c'è una versione nuova la scarica subito, senza aspettare.",

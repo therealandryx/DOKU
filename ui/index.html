@@ -732,14 +732,15 @@ async function vediTuya() {
     trovate.style.gridColumn = "1/-1";
     const scheda = d => {
       const nome = el("input", {type: "text", value: "Scrivania", maxLength: 40}), chiave = el("input", {type: "password", autocomplete: "off", maxLength: 40}), ok = el("button", {type: "button", className: "sec", textContent: "Collega"});
-      const f = el("div", {className: "punti"}, el("p", {textContent: `Dispositivo ${d.id}`}), el("label", {}, "Nome", nome), el("label", {}, "Chiave", chiave), ok);
-      ok.onclick = async () => { ok.disabled = true; ok.textContent = "Mi collego…"; let e; try { e = await api.tuya_aggiungi(d.id, chiave.value, nome.value, d.ip, d.versione); } catch { e = "Non riesco a collegarla: riprova"; }
+      const id = el("input", {type: "text", value: d.id, maxLength: 40, autocomplete: "off", spellcheck: false}), idL = el("label", {hidden: !!d.id}, "Device ID", id);
+      const f = el("div", {className: "punti"}, el("p", {textContent: d.id ? `Dispositivo ${d.id}` : `Dispositivo all'indirizzo ${d.ip}: scrivi anche il suo Device ID, sta accanto alla chiave`}), el("label", {}, "Nome", nome), idL, el("label", {}, "Chiave", chiave), ok);
+      ok.onclick = async () => { ok.disabled = true; ok.textContent = "Mi collego…"; let e; try { e = await api.tuya_aggiungi(id.value, chiave.value, nome.value, d.ip, d.versione); } catch { e = "Non riesco a collegarla: riprova"; }
         ok.disabled = false; ok.textContent = "Collega"; if (e) return toast(e); chiave.value = ""; f.remove(); toast("Fatto: la striscia segue DOKU"); S = await api.stato(); mostra(); vediTuya(); };
       return f;
     };
     cerca.onclick = async () => { cerca.disabled = true; cerca.textContent = "Cerco…"; let x; try { x = await api.tuya_cerca(); } catch { x = {errore: "La ricerca non è riuscita: riprova"}; } cerca.disabled = false; cerca.textContent = "Cerca strisce Tuya";
       if (x.errore) return toast(x.errore);
-      trovate.replaceChildren(el("div", {className: "punti"}, el("p", {textContent: x.trovate.length ? "Serve la chiave della striscia (Local Key): chiedi ad Andrea come trovarla, ma non mandarla a nessuno. Resta cifrata su questo PC." : "Non ho trovato altri dispositivi Tuya. La striscia deve essere accesa e sullo stesso Wi-Fi del PC."})), ...x.trovate.map(scheda)); };
+      trovate.replaceChildren(el("div", {className: "punti"}, el("p", {textContent: x.trovate.length ? "Serve la chiave della striscia (Local Key): chiedi ad Andrea come trovarla, ma non mandarla a nessuno. Resta cifrata su questo PC." : "Non ho trovato altri dispositivi Tuya. Controlla che la striscia sia accesa, che funzioni dall'app col Wi-Fi (non solo col Bluetooth) e che sia collegata allo stesso router del PC, non alla rete ospiti. Il PC può stare anche col cavo."})), ...x.trovate.map(scheda)); };
     r.agg = v => mie.replaceChildren(...v.flatMap(t => [el("p", {textContent: `${t.nome}: ${t.stato || "collegata, segue DOKU"}`}), el("button", {type: "button", className: "sec", textContent: `Togli ${t.nome}`, onclick: async () => { await api.tuya_togli(t.id); S = await api.stato(); mostra(); vediTuya(); }})]));
     $("tuya").replaceChildren(r);
   }

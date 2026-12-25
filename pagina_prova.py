@@ -13,7 +13,7 @@ import motore
 USB, ADB = finto_schermo.monta()
 finto_mouse.monta()
 finta_striscia.Striscia()
-motore.tuya.cerca = lambda solo=None, secondi=8: {finta_striscia.ID: {"ip": "127.0.0.1", "versione": "3.3"}}
+motore.tuya.cerca, motore.tuya.porte = lambda solo=None, secondi=8: {}, lambda reti=None: ["127.0.0.1"]
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None

@@ -303,7 +303,7 @@ class Motore:
         self.tuya_togli(id)
         self.imp["tuya"][id] = {"nome": nome, "ip": ip, "versione": versione, "chiave": tuya.cifra(chiave)}
         s = self._tuya_avvia(id)
-        s.provata.wait(20)
+        s.provata.wait(40)
         if s.pronta:
             self.salva()
             return None

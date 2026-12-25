@@ -5,12 +5,17 @@ La chiave della striscia resta su questo PC, cifrata da Windows: non va mai in s
 import base64
 import colorsys
 import ctypes
+import ipaddress
+import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 
 RITMO = 0.3                                              # secondi tra un colore e l'altro, come l'app di Tuya
 CHIAVE_KO = {"900", "904", "914"}                        # come tinytuya dice che non riesce a leggere la risposta
+VERSIONI = ("3.3", "3.4", "3.5")
+_esito = "mai fatta"                                     # l'ultima ricerca, per il rapporto: solo quanti, mai chi
 _cerco = threading.Lock()                                # la ricerca usa porte fisse: una alla volta
 
 
@@ -59,6 +64,40 @@ def cerca(solo=None, secondi=8):
     return {k: {"ip": str(d.get("ip") or ""), "versione": str(d.get("version") or "3.3")} for k, d in v.items() if d.get("ip")}
 
 
+def porte(reti=None):
+    """Gli indirizzi della rete di casa dove risponde la porta dei Tuya. Serve quando il firewall di Windows blocca gli annunci
+    che aspetta cerca(): qui è DOKU a chiamare. L'identificativo del dispositivo però da qui non si sa."""
+    if reti is None:
+        miei = {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+        reti = sorted({ipaddress.ip_network(f"{ip}/24", False) for ip in miei if ipaddress.ip_address(ip).is_private and not ip.startswith(("127.", "169.254."))})[:4]
+
+    def prova(ip):
+        try:
+            socket.create_connection((ip, 6668), 0.8).close()
+            return ip
+        except OSError:
+            return None
+    with ThreadPoolExecutor(64) as p:
+        return [ip for ip in p.map(prova, [str(h) for r in reti for h in ipaddress.ip_network(r).hosts()]) if ip]
+
+
+def cerca_tutto(noti=()):
+    """Le due ricerche insieme: (quelli che si annunciano, gli indirizzi di quelli che rispondono e basta). noti = indirizzi già collegati."""
+    global _esito
+    with ThreadPoolExecutor(1) as p:
+        altre = p.submit(porte)
+        errore, v = None, {}
+        try:
+            v = cerca()
+        except Guaio as e:
+            errore = e
+        muti = [ip for ip in altre.result() if ip not in {d["ip"] for d in v.values()} and ip not in noti]
+    _esito = f"{len(v)} si annunciano, {len(muti)} rispondono e basta" + (", porte degli annunci occupate" if errore else "")
+    if errore and not muti:
+        raise errore
+    return v, muti
+
+
 def comando(rgb):
     """Un colore per il DP 28: 1 = ci arriva sfumando, poi tinta 0-360, saturazione e luce 0-1000, e il bianco spento."""
     h, s, v = colorsys.rgb_to_hsv(*(max(0, min(255, int(x))) / 255 for x in rgb))
@@ -94,14 +133,22 @@ class Striscia(threading.Thread):
 
     def _collega(self):
         import tinytuya
-        d = tinytuya.BulbDevice(self.id, self.ip, self._chiave, version=float(self.versione or 3.3), connection_timeout=3, persist=True)
-        d.set_socketRetryLimit(1)
-        r = d.status() or {}
-        if r.get("Err"):
+        for v in (self.versione,) if self.versione else VERSIONI:      # se non si è annunciata, la versione si trova provando: una volta sola
+            d = tinytuya.BulbDevice(self.id, self.ip, self._chiave, version=float(v), connection_timeout=3, persist=True)
+            d.set_socketRetryLimit(1)
+            d.set_sendRetryLimit(1)
+            r = d.status() or {}
+            if not r.get("Err") and r.get("dps"):
+                break
             d.close()
-            if r["Err"] in CHIAVE_KO:
-                raise Guaio("chiave")
-            raise Guaio("rete")
+            if r.get("Err") in ("901", "905"):           # non risponde nessuno
+                raise Guaio("rete")
+        else:
+            raise Guaio("chiave" if not self.versione or r.get("Err") in CHIAVE_KO else "rete")
+        if v != self.versione:
+            self.versione = v
+            if self.trovata:
+                self.trovata(self)
         dps = r.get("dps") or {}
         if not {"20", "21", "24"} <= dps.keys():
             d.close()
@@ -159,9 +206,9 @@ class Striscia(threading.Thread):
                 causa = str(e)
                 if causa == "tipo" or causa == "chiave" and not self.pronta:      # con una chiave sbagliata non si insiste: la striscia si può bloccare
                     self.ko = True
-                    self.stato = "Questa striscia non ha i comandi che servono a DOKU. Manda il rapporto ad Andrea." if causa == "tipo" else "La chiave non è giusta: ricontrollala. Se la striscia è stata riassociata all'app, la chiave è cambiata."
+                    self.stato = "Questa striscia non ha i comandi che servono a DOKU. Manda il rapporto ad Andrea." if causa == "tipo" else "Chiave o Device ID non sono giusti: ricontrollali. Se la striscia è stata riassociata all'app, la chiave è cambiata."
                     break
-                self.stato = "Non la trovo in rete: controlla che sia accesa e sullo stesso Wi-Fi del PC. Riprovo da solo."
+                self.stato = "Non la trovo in rete: controlla che sia accesa e collegata allo stesso router del PC. Riprovo da solo."
             except Exception as e:
                 self.stato = f"Il collegamento è caduto ({type(e).__name__}). Riprovo da solo."
             self.provata.set()
