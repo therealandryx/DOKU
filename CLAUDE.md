@@ -14,7 +14,7 @@ Regole:
 - Gli effetti sono scritti due volte, `effetti.py` e `ui/index.html`: vanno cambiati insieme.
 - Il repository è pubblico: niente dati personali, password o token.
 - La RAM usa la copia di OpenRGB in `Programmi\DOKU` (vedi `permesso.py`): se si cambia `OpenRGB/`, va rifatto il permesso sul PC dell'amico.
-- Le MSI RTX 40/50 le comanda `msi.py` (NvAPI, indirizzo 0x68), non OpenRGB. Mai scrivere il registro 0x3F: salva nella memoria della scheda. Al massimo 5 colori al secondo (`RITMO`): a 10 il chip si blocca.
+- Le MSI RTX 40/50 le comanda `msi.py` (NvAPI, indirizzo 0x68), non OpenRGB. Mai scrivere il registro 0x3F: salva nella memoria della scheda. Al massimo 5 colori al secondo (`RITMO`): a 10 il chip si blocca. Con le scene che scorrono l'onda la fa la scheda (`MOSSE` in `motore.py`).
 - `musica.py`: il limite dei lampi sta in `Analisi.senti`. Dopo ogni modifica va riprovato con suoni a raffica: mai più di 3 salti di luce al secondo.
 - `schermo.py` comanda lo schermo del ROG RYUO IV. Regole in cima al file: su adb si scrivono solo i file `doku_*`, mai i comandi del firmware, e i messaggi USB si creano solo con `messaggio()` (uno malformato blocca lo schermo).
 - Le animazioni di CS2 per il dissipatore stanno in `film/` e le disegna `film_cs2.py` (serve ffmpeg, qualche minuto). Vanno sullo schermo prima della partita: in gioco si cambia solo quale si vede. Niente scritte nei video.

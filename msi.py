@@ -83,7 +83,13 @@ class Scheda:
     def ritmo(self):
         return RITMO[self.modo]
 
+    @property
+    def ritardo(self):
+        """Quanto dopo si vede in media un colore: DOKU chiede alla scena quello che servirà allora."""
+        return self.ritmo / 2 + PAUSA * (4 if self.modo == 0 else 9)
+
     def manda(self, rgb):
+        """Si può chiamare a ogni fotogramma: il filo prende sempre l'ultimo, al ritmo che la scheda regge."""
         with self._sveglia:
             self._voglio = tuple(rgb[0])
             self._sveglia.notify()

@@ -42,7 +42,7 @@ CFG = '''"DOKU"
 '''
 ROSSO, BIANCO, ORO = [255, 10, 30], [255, 255, 255], [255, 190, 40]
 SQUADRA = {"CT": ([20, 70, 255], [0, 200, 255]), "T": ([255, 100, 0], [255, 180, 30]), "": ([122, 0, 255], ROSSO)}
-FERMO = {"squadra": "CT", "fase": "live", "vita": 100, "io": True, "bomba": None, "fuoco": 0.0, "flash": 0.0, "vince": "", "ev": []}
+FERMO = {"squadra": "CT", "fase": "live", "vita": 100, "io": True, "bomba": None, "fuoco": 0.0, "flash": 0.0, "vince": "", "film": "ct", "ev": []}
 
 
 # ---------- disegno ----------
@@ -61,8 +61,12 @@ def fotogramma(pos, t, s, morbido=False):
         q = np.clip(np.broadcast_to(quanto, (n,)), 0, 1)[:, None]
         col = col * (1 - q) + np.asarray(c, float) * q
 
-    # la base: cosa sta succedendo
-    if s["fase"] == "warmup":
+    # la base: cosa sta succedendo. "film" è l'animazione che c'è sul dissipatore: stessi colori anche qui
+    if s["film"] in ("vinto", "ace", "perso"):
+        c1, c2 = ([255, 130, 0.], [255, 205, 70.]) if s["film"] != "perso" else ([130, 0, 16.], [30, 0, 5.])
+        u = (0.5 + 0.5 * np.sin(due * (pos * 1.5 - t * (0.3 if s["film"] == "perso" else 0.7))))[:, None]
+        col = np.array(c1) * (1 - u) + np.array(c2) * u
+    elif s["fase"] == "warmup":
         u = (0.5 + 0.5 * np.sin(due * (pos - t * 0.12)))[:, None]
         col = np.array([122, 0, 255.]) * (1 - u) + np.array(ROSSO, float) * u
     elif s["fase"] == "gameover":
@@ -82,7 +86,7 @@ def fotogramma(pos, t, s, morbido=False):
         sopra(BIANCO, 0.7 * np.exp(-((pos - t % 1.0) / 0.05) ** 2))
     else:
         col = col * (0.4 + 0.6 * max(0.0, min(1.0, s["vita"] / 100)))
-    if s["io"] and 0 < s["vita"] <= 30 and s["bomba"] is None:
+    if s["film"] in ("ct", "t") and 0 < s["vita"] <= 30:
         sopra(ROSSO, 0.5 + 0.35 * math.sin(t * 5))
 
     # gli eventi, sopra alla base
@@ -108,7 +112,7 @@ def fotogramma(pos, t, s, morbido=False):
         elif tipo == "morte" and e < 2.5:                # rosso che cola via dai lati e si spegne
             f = e / 2.5
             sopra(np.array(ROSSO) * (1 - f) ** 1.5, np.clip((1.1 - f - d) / 0.25, 0, 1))
-        elif tipo == "round" and e < 3:                  # il colore di chi ha vinto
+        elif tipo == "round" and e < 3 and s["film"] not in ("vinto", "perso"):      # non so di che squadra sono: il colore di chi ha vinto
             u = 0.5 + 0.5 * np.sin(due * (pos * 1.5 - e * 1.2))
             sopra(SQUADRA.get(k, SQUADRA[""])[0], (0.5 + 0.5 * u) * (1 - (e / 3) ** 2))
         elif tipo == "via" and e < 0.9:                  # dai lati verso il centro
@@ -147,7 +151,7 @@ EFFETTI = {
     "disinnescata": ("Bomba disinnescata", "Spazzata azzurra", 2.8, _ev("disinnescata")),
     "esplosa": ("Bomba esplosa", "Lampo e fuoco", 3.8, _ev("esplosa")),
     "morte": ("Morte", "Il rosso si spegne", 3.0, _ev("morte", vita=0)),
-    "round": ("Fine round", "Il colore di chi vince", 3.2, _ev("round", "T")),
+    "round": ("Fine round", "Oro se vinci, rosso scuro se perdi", 4.0, lambda e: {**FERMO, "film": "vinto" if e < 2 else "perso"}),
 }
 
 
@@ -292,7 +296,7 @@ class Cs2:
                 nuovi.append(("round", r["win_team"]))
             if pr.get("phase") == "freezetime" and r.get("phase") == "live":
                 nuovi.append(("via", 0))
-            self.ev = [x for x in self.ev if ora - x[0] < 4] + [(ora, *x) for x in nuovi]
+            self.ev = [x for x in self.ev if ora - x[0] < 6] + [(ora, *x) for x in nuovi]
 
     def in_partita(self):
         """Dal menu il gioco manda solo il giocatore, senza la mappa."""
@@ -304,9 +308,14 @@ class Cs2:
             m, r, pl = d.get("map") or {}, d.get("round") or {}, d.get("player") or {}
             st, fase = pl.get("state") or {}, m.get("phase")
             ct, t = (m.get("team_ct") or {}).get("score", 0), (m.get("team_t") or {}).get("score", 0)
-            return {"squadra": pl.get("team") or "", "fase": fase if fase in ("warmup", "gameover") else r.get("phase") or "live",
+            bomba, io = ora - self.bomba_da if self.bomba_da is not None else None, self.mie.get("team", "")
+            chi = ("CT" if ct > t else "T" if t > ct else "") if fase == "gameover" else r.get("win_team") if r.get("phase") == "over" else None
+            vivo = (d.get("provider") or {}).get("steamid") == pl.get("steamid") and st.get("health", 100) > 0
+            film = ("bomba" if bomba is not None else "ace" if any(ora - a < 6 and b == "ace" for a, b, _ in self.ev)
+                    else ("vinto" if chi == io else "perso") if chi and io else "morto" if not vivo else "t" if io == "T" else "ct")
+            return {"film": film, "squadra": pl.get("team") or "", "fase": fase if fase in ("warmup", "gameover") else r.get("phase") or "live",
                     "vita": st.get("health", 100), "io": (d.get("provider") or {}).get("steamid") == pl.get("steamid"),
-                    "bomba": ora - self.bomba_da if self.bomba_da is not None else None,
+                    "bomba": bomba,
                     "fuoco": min(1.0, st.get("burning", 0) / 255), "flash": min(1.0, st.get("flashed", 0) / 255),
                     "vince": "CT" if ct > t else "T" if t > ct else "", "ev": [(ora - a, b, c) for a, b, c in self.ev]}
 
@@ -321,13 +330,9 @@ class Cs2:
             arma = next((w for w in (pl.get("weapons") or {}).values() if w.get("state") in ("active", "reloading")), {})
             nome = re.sub(r"^(de|cs|ar)_", "", str(m.get("name") or "").rsplit("/", 1)[-1]).replace("_", " ").upper()[:14]
             ct, t = ((m.get(x) or {}).get("score", 0) for x in ("team_ct", "team_t"))
-            vivo, io = s["io"] and s["vita"] > 0, k.get("team", "")
+            vivo, film = s["io"] and s["vita"] > 0, s["film"]
             resta = max(0, math.ceil(BOMBA - s["bomba"])) if s["bomba"] is not None else None
-            chi = s["vince"] if s["fase"] == "gameover" else r.get("win_team") if r.get("phase") == "over" else None
-            ace = any(e < 6 and tipo == "ace" for e, tipo, _ in s["ev"])
-            film = ("bomba" if resta is not None else "ace" if ace else ("vinto" if chi == io else "perso") if chi and io
-                    else "morto" if not vivo else "t" if io == "T" else "ct")
-            fase = (f"BOMBA {resta}" if resta is not None else "ACE!" if ace else "PARTITA FINITA" if s["fase"] == "gameover" else "RISCALDAMENTO" if s["fase"] == "warmup"
+            fase = (f"BOMBA {resta}" if resta is not None else "ACE!" if film == "ace" else "PARTITA FINITA" if s["fase"] == "gameover" else "RISCALDAMENTO" if s["fase"] == "warmup"
                     else {"vinto": "ROUND VINTO", "perso": "ROUND PERSO"}.get(film) or (nome or "ACQUISTI" if s["fase"] == "freezetime" else "IN GIOCO"))
             B, G, vita, arm = "FFFFFF", "9AA4B2", st.get("health", 100), st.get("armor", 0)
             colpi = (arma["ammo_clip"], arma.get("ammo_reserve", 0)) if vivo and "ammo_clip" in arma else None
@@ -335,7 +340,7 @@ class Cs2:
                        ("ARMATURA", arm, f"{B}{arm}") if vivo else (),
                        ("COLPI", -1, f"{'FF4655' if not colpi[0] else B}{colpi[0]}", f"{G}/{colpi[1]}") if colpi else (),
                        ("PUNTEGGIO", -1, f"6FB4FF{ct}", f"{G}:", f"FFA040{t}"), ("K / D", -1, f"{B}{k.get('kills', 0)}", f"{G}/{k.get('deaths', 0)}"),
-                       ("BOMBA", -1, f"FFD25A{resta}") if resta is not None else ("ROUND", -1, "FFD25AACE!") if ace else ("PARTITA", -1, "FFFFFFFINITA") if s["fase"] == "gameover"
+                       ("BOMBA", -1, f"FFD25A{resta}") if resta is not None else ("ROUND", -1, "FFD25AACE!") if film == "ace" else ("PARTITA", -1, "FFFFFFFINITA") if s["fase"] == "gameover"
                        else ("ROUND", -1, "FFD25AVINTO") if film == "vinto" else ("ROUND", -1, "FF4655PERSO") if film == "perso" else ("MAPPA", -1, f"{B}{nome or 'CS2'}")]
             scritte = [f"VITA\n{vita}" if vivo else "ELIMINATO", f"ARMATURA\n{arm}" if vivo else "",
                        f"COLPI\n{colpi[0]}/{colpi[1]}" if colpi else "",

@@ -137,17 +137,19 @@ def angolo(d):
     return d.get("angolo", 180 if d.get("inverti") else 0)
 
 
+# Con le scene che si muovono la scheda video fa l'onda da sola, coi colori della scena: DOKU le può dare solo un colore alla volta per tutti i suoi LED
+MOSSE = {"onda": "onda", "arcobaleno": "onda", "aurora": "onda", "lava": "onda", "centro": "onda", "scia": "meteora", "cadenti": "meteora", "supercar": "ronda"}
 PUNTI = {"effetto": "doku", "colori": [[255, 10, 30], [122, 0, 255], [0, 200, 255]], "veloce": True, "contrario": False}
 
 
 def punti(d, nuovi=None):
-    """Cosa fanno i punti luce della scheda video: "doku" = seguono DOKU, "fisso" = un colore scelto, oppure un effetto della scheda."""
+    """Cosa fanno i punti luce della scheda video: "doku" = seguono DOKU, "insieme" = un colore solo a tempo con le altre luci, "fisso" = un colore scelto, oppure un effetto della scheda."""
     p = {**PUNTI, **(d.get("punti") or {}), **(nuovi or {})}
     try:
         colori = [[max(0, min(255, int(v))) for v in c[:3]] for c in p["colori"]][:3]
     except (TypeError, ValueError):
         colori = []
-    return {"effetto": p["effetto"] if p["effetto"] in ("doku", "fisso", *msi.EFFETTI) else "doku",
+    return {"effetto": p["effetto"] if p["effetto"] in ("doku", "insieme", "fisso", *msi.EFFETTI) else "doku",
             "colori": colori if len(colori) == 3 and all(len(c) == 3 for c in colori) else PUNTI["colori"],
             "veloce": bool(p["veloce"]), "contrario": bool(p["contrario"])}
 
@@ -525,6 +527,19 @@ class Motore:
         largo = np.linspace(0, 1, 9)
         return self.tutto(largo, ora, np.linspace(0.4, 0.6, 9)).mean(axis=0, keepdims=True)
 
+    def mossa(self, p):
+        """L'effetto che la scheda video deve muovere da sola: (effetto, tre colori, veloce, contrario), o None se comanda DOKU."""
+        if p["effetto"] in msi.EFFETTI:
+            return p["effetto"], np.array(p["colori"], float), 1.0, p["veloce"], p["contrario"]
+        s = self.imp["scena"]
+        if p["effetto"] != "doku" or self.peso > 0 or self.peso_m > 0 or s["effetto"] not in MOSSE:
+            return None
+        c = np.array([[255, 0, 0], [0, 255, 0], [0, 0, 255]] if s["effetto"] == "arcobaleno" else s["colori"], float)
+        if len(c) == 1 and MOSSE[s["effetto"]] == "onda":
+            c = np.concatenate([c, c * 0.35])
+        c = c[np.linspace(0, len(c) - 1, 3).round().astype(int)] if len(c) > 2 else np.array([c[0], c[-1], (c[0] + c[-1]) / 2])
+        return MOSSE[s["effetto"]], c, s["forza"], s["velocita"] >= 1, False
+
     def tutto(self, pos, ora, scena=None):
         """La scena, la musica oppure CS2 (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
         col = self.colori(pos if scena is None else scena, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
@@ -571,13 +586,14 @@ class Motore:
         self.peso_m = min(1.0, max(0.0, self.peso_m + (0.08 if suona else -0.08)))
         with self.lock:
             for l in self.luci():
-                if not len(l.pos) or m - l.quando < (l.scheda.ritmo if l.scheda else 1 / l.fps) - 0.005:
+                if not len(l.pos) or m - l.quando < (0 if l.scheda else 1 / l.fps) - 0.005:
                     continue
                 d = self.imp["dispositivi"].get(l.id, {})
                 p = punti(d) if l.scheda else PUNTI
-                if p["effetto"] in msi.EFFETTI and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
-                    forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0)))
-                    e = (p["effetto"], self._tinta(np.array(p["colori"], float), 1.0).astype(int).tolist(), forza, p["veloce"], p["contrario"])
+                mossa = self.mossa(p) if l.scheda else None
+                if mossa and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
+                    forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0) * mossa[2]))
+                    e = (mossa[0], self._tinta(mossa[1], 1.0).astype(int).tolist(), forza, *mossa[3:])
                     if e != l.eff and m - l.quando > 0.995:      # ogni volta riparte da capo
                         l.scheda.effetto(*e)
                         l.eff, l.ultimo, l.quando = e, None, m
@@ -588,11 +604,11 @@ class Motore:
                         c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
                     else:
                         k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
-                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora)
+                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora + (l.scheda.ritardo if l.scheda else 0))
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
-                    if l.ultimo and np.abs(c - v).max() < (14 if c.any() and not l.scheda else 1):
+                    if l.ultimo and np.abs(c - v).max() < ((8 if self.peso > 0 else 1) if l.scheda or not c.any() else 14):
                         continue
                 elif m < l.lampo:                        # "Quale è?": tre bagliori bianchi
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
