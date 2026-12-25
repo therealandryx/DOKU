@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from ctypes import wintypes as w
@@ -39,7 +40,7 @@ class Aggiorna:
     def __init__(self, app, dati, attivo):
         """app = cartella di DOKU, dati = cartella delle impostazioni, attivo() = l'utente li vuole?"""
         self.app, self.posto, self.attivo = Path(app), Path(dati) / "aggiornamento", attivo
-        self.versione, self.pronta = _leggi(self.app), 0
+        self.versione, self.pronta, self.scarica = _leggi(self.app), 0, False
         self.lock = threading.Lock()
 
     def avvia(self):
@@ -57,7 +58,21 @@ class Aggiorna:
 
     def controlla(self):
         with self.lock:
-            self._controlla()
+            try:
+                self._controlla()
+            finally:
+                self.scarica = False
+
+    def cerca(self):
+        """Il tasto "Cerca aggiornamenti": funziona anche con quelli automatici spenti. Restituisce l'errore per l'utente, o niente."""
+        try:
+            self.controlla()
+        except urllib.error.HTTPError as e:
+            return "Hai cercato troppe volte: riprova tra un'ora." if e.code in (403, 429) else "Il sito degli aggiornamenti non risponde: riprova più tardi."
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            return "Non riesco a collegarmi: controlla internet e riprova."
+        except Exception:
+            return "C'è un aggiornamento ma non sono riuscito a prepararlo: riprova tra poco."
 
     def _controlla(self):
         gia = _leggi(self.posto / "DOKU") if (self.posto / "pronto").exists() else 0
@@ -71,7 +86,7 @@ class Aggiorna:
         if n <= max(self.versione, gia):
             return
         a = next(x for x in d["assets"] if x["name"] == FILE)
-        self.pronta = 0
+        self.pronta, self.scarica = 0, True
         shutil.rmtree(self.posto, ignore_errors=True)
         self.posto.mkdir(parents=True)
         zip_, h = self.posto / FILE, hashlib.sha256()

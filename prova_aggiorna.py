@@ -78,4 +78,11 @@ with (app / "OpenRGB" / "o.exe").open():                 # OpenRGB in uso ma ugu
 assert {p.name for p in app.iterdir()} == {"versione.txt", "DOKU.exe", "_internal", "OpenRGB", "roba mia.txt"}
 assert (app / "DOKU.exe").read_text() == "exe4" and (app / "_internal/a.dll").read_text() == "a4"
 g3 = A.Aggiorna(app, base / "dati", lambda: True); g3.controlla(); assert g3.pronta == 0 and not g3.posto.exists(), "pulizia"
+# il tasto "Cerca aggiornamenti": con quelli automatici spenti funziona lo stesso, e gli errori sono da leggere
+g4 = A.Aggiorna(app, base / "dati4", lambda: False)
+assert g4.cerca() is None and g4.pronta == 0, "tasto: già l'ultima"
+pubblica(5, rovina=True); assert "prepararlo" in g4.cerca() and not g4.pronta and not g4.scarica, "tasto: zip rovinato"
+pubblica(5); assert g4.cerca() is None and g4.pronta == 5 and not g4.scarica, "tasto: scaricata"
+risposte.pop("/ultima"); assert "non risponde" in g4.cerca() and g4.pronta == 5, "tasto: sito giù"
+A.ULTIMA = "http://127.0.0.1:9/x"; assert "internet" in g4.cerca() and g4.pronta == 5, "tasto: senza rete"
 print("aggiornamenti: tutto a posto")

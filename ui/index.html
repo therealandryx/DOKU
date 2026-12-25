@@ -373,7 +373,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
     <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
     <label class="sw"><input type="checkbox" id="aggAuto">Aggiornamenti automatici</label>
-    <div class="fondo"><p id="aggV"></p><button class="sec" id="noApri">Novità</button></div>
+    <div class="fondo"><p id="aggV"></p><button class="sec" id="aggCerca">Cerca aggiornamenti</button><button class="sec" id="noApri">Novità</button></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -990,6 +990,13 @@ $("rapporto").onclick = async () => {
   } catch { toast("Non riesco a copiare il rapporto: riprova"); } finally { b.disabled = false; b.textContent = "Manda il rapporto"; }
 };
 $("aggAuto").onchange = e => { S.aggiorna = e.target.checked; api.aggiorna_auto(S.aggiorna); };
+$("aggCerca").onclick = async () => {
+  const b = $("aggCerca"), t = setInterval(async () => { try { if ((await api.versione()).scarica && b.disabled) b.textContent = "Scarico…"; } catch {} }, 700);
+  b.disabled = true; b.textContent = "Cerco…"; let e, v;
+  try { e = await api.aggiorna_cerca(); v = await api.versione(); } catch { e = "La ricerca non è riuscita: riprova"; }
+  clearInterval(t); b.disabled = false; b.textContent = "Cerca aggiornamenti";
+  if (e || !v.pronta) return toast(e || "Hai già l'ultima versione"); popup.vista = 0; versione();
+};
 const aggiornaOra = $("aggOra").onclick = () => { $("aggOra").disabled = true; $("aggOra").lastChild.textContent = "Aggiorno…"; api.aggiorna_ora(); };
 const COPIATO = "Rapporto copiato. In Discord scrivi a @andryx: Ctrl+V e invia";
 // ---------- controllo guidato ----------
@@ -1089,7 +1096,7 @@ async function versione() {
   const v = await api.versione();
   if (v.pronta) popup(v.pronta);
   $("aggOra").hidden = !v.pronta;
-  $("aggV").textContent = (v.questa ? `Versione ${v.questa}` : "Versione di prova") + (v.pronta ? `. La ${v.pronta} è pronta: si installa quando chiudi DOKU.` : "");
+  $("aggV").textContent = (v.questa ? `Versione ${v.questa}` : "Versione di prova") + (v.pronta ? `. La ${v.pronta} è pronta: ${S.aggiorna ? "si installa quando chiudi DOKU" : "premi Aggiornamento disponibile, in alto"}.` : "");
 }
 $("rivedi").onclick = () => entrata();
 $("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);

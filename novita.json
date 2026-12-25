@@ -1,5 +1,12 @@
 [
   {
+    "titolo": "Tasto Cerca aggiornamenti",
+    "voci": [
+      "In fondo a Le tue luci c'è Cerca aggiornamenti: se c'è una versione nuova la scarica subito, senza aspettare.",
+      "Funziona anche con gli aggiornamenti automatici spenti."
+    ]
+  },
+  {
     "titolo": "Le strisce LED Tuya",
     "voci": [
       "DOKU comanda anche le strisce Wi-Fi Tuya, quelle dell'app Smart Life o Tuya Smart. Seguono scene, Musica e CS2.",

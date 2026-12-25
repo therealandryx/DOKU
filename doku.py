@@ -32,7 +32,12 @@ class Api:
         return self._m.stato()
 
     def versione(self):
-        return {"questa": self._agg.versione, "pronta": self._agg.pronta}
+        return {"questa": self._agg.versione, "pronta": self._agg.pronta, "scarica": self._agg.scarica}
+
+    def aggiorna_cerca(self):
+        if not self._agg.versione:
+            return "Questa è una versione di prova: non si aggiorna."
+        return self._agg.cerca()
 
     def rapporto(self):
         ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe(),
