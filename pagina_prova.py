@@ -5,8 +5,10 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import finto_schermo
 import motore
 
+finto_schermo.monta()
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None

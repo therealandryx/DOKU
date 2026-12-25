@@ -80,7 +80,7 @@ def perche(mod, senza_driver, log):
             "riaccendilo e riprova. Se non basta, premi Manda il rapporto.")
 
 
-def rapporto(stato, versione, guida=()):
+def rapporto(stato, versione, guida=(), schermo=()):
     luci = [f"  {l['nome']} ({l['tipo']}, {l['led']} LED{'' if l['attiva'] else ', spenta'})" for l in stato["luci"]]
     log = registro()
     utili = [r for r in log.splitlines() if re.search(r"PawnIO|I2C interface|Registering RGB|DRAM|\[Error|\[Warning|Commit|Detection completed", r) and "NetworkServer" not in r]
@@ -91,7 +91,7 @@ def rapporto(stato, versione, guida=()):
                    "Scheda video: " + "; ".join(re.sub(r"\\(VEN\S+?)?(\\\S+)? ", r" \1 ", x + " ").strip() for x in _cim("Win32_VideoController", "PNPDeviceID", "Name")),
                    "RAM: " + "; ".join(moduli()), "Altri programmi LED: " + (", ".join(stato["disturbi"]) or "nessuno"),
                    "Avviso: " + (stato["avviso"] or "nessuno"), "Luci:", *(luci or ["  nessuna"]), *(["Controllo guidato:", *(f"  {x}" for x in guida)] if guida else []),
-                   *(["Scheda MSI:", *gpu.righe()] if gpu else []), "USB:", *_usb(), "Registro di OpenRGB:", *utili[:150]])
+                   *(["Scheda MSI:", *gpu.righe()] if gpu else []), *(["Schermo del dissipatore:", *schermo] if schermo else []), "USB:", *_usb(), "Registro di OpenRGB:", *utili[:150]])
     return re.sub(r"(?i)([a-z]:[\\/]users[\\/])[^\\/\s]+", r"\1...", t)      # il nome utente di Windows non serve
 
 

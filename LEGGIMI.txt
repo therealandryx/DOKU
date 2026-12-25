@@ -32,6 +32,11 @@ COUNTER-STRIKE 2 (scheda "CS2")
 Premi "Collega CS2" una volta sola, poi riavvia il gioco. Le luci partono da sole in partita.
 DOKU usa il Game State Integration, la funzione ufficiale di Valve: non modifica il gioco.
 
+SCHERMO DEL DISSIPATORE ROG RYUO IV (scheda "Schermo", compare se il dissipatore è collegato)
+Vedi cosa mostra lo schermo. Per cambiarlo chiudi ASUS Info Hub, poi premi "Comandalo da DOKU": puoi mettere
+foto, GIF e video tuoi, scegliere le scritte, i colori e la luminosità. Quando smetti o chiudi DOKU, torna com'era.
+La temperatura del processore non c'è: Windows non la dà senza un driver in più.
+
 LAMPI
 Alcuni effetti fanno lampi di luce (flash, bomba, temporale). Se ti danno fastidio, nella scheda CS2
 accendi "Attenua flash e lampi". Se in casa c'è chi soffre di epilessia fotosensibile, evitali.
@@ -47,3 +52,4 @@ Le impostazioni stanno in %LOCALAPPDATA%\DOKU: puoi cancellare anche quella.
 LICENZE
 DOKU usa OpenRGB 1.0 (licenza GNU GPL 2, testo in licenze\OpenRGB-GPL2.txt), distribuito senza modifiche.
 Codice sorgente: https://codeberg.org/OpenRGB/OpenRGB/commit/81bbe18a84c2e507006f19dd252e397e40a56bfe
+adb di Google (Apache 2.0, testo in adb\NOTICE.txt) e hidapi (BSD, licenze\hidapi.txt), per lo schermo del dissipatore.

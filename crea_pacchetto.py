@@ -1,5 +1,6 @@
 """Crea ../DOKU.zip: la cartella pronta da mandare, senza Python da installare.
 Uso: python crea_pacchetto.py [versione] [dove]   (di solito lo fa GitHub: .github/workflows/pubblica.yml)"""
+import os
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,13 @@ with tempfile.TemporaryDirectory() as t:
     shutil.copytree(QUI / "OpenRGB", d / "OpenRGB")
     for f in RUNTIME:                                    # librerie Microsoft Visual C++: su un PC pulito possono mancare
         shutil.copy2(Path(r"C:\Windows\System32") / f"{f}.dll", d / "OpenRGB")
+    # adb, per lo schermo del dissipatore: quello ufficiale di Google (licenza Apache 2.0), già presente dove si crea il pacchetto
+    sdk = [Path(os.environ[k]) for k in ("ANDROID_HOME", "ANDROID_SDK_ROOT") if os.environ.get(k)] + [Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk"]
+    adb = next(p / "platform-tools" for p in sdk if (p / "platform-tools" / "adb.exe").is_file())
+    (d / "adb").mkdir()
+    for f in ("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt"):
+        shutil.copy2(adb / f, d / "adb")
+    print(subprocess.run([str(d / "adb" / "adb.exe"), "version"], check=True, capture_output=True, text=True).stdout)
     shutil.copy2(QUI / "DOKU.exe.config", d)
     shutil.copytree(QUI / "licenze", d / "licenze")
     (d / "versione.txt").write_text(str(VERSIONE), "utf-8")

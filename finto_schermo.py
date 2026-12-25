@@ -1,0 +1,143 @@
+"""Solo per sviluppo: un RYUO IV finto (USB e adb), severo come quello vero."""
+import io
+import json
+import socket
+import struct
+import threading
+import time
+
+import schermo
+
+
+class Usb:
+    """Controlla ogni messaggio. Senza notizie per 10 secondi torna allo standby, come quello vero."""
+    def __init__(self):
+        self.visti, self.config, self.luce, self.ultimo, self.aperti, self.sbagliati, self.coda = [], None, 85, 0.0, 0, [], []
+
+    def open(self):
+        self.aperti += 1
+        return self
+
+    def write(self, b):
+        try:
+            assert len(b) == 1025 and b[0] == 0 and b[1] == 0x5A
+            v = list(schermo.risposte(b[1:]))
+            assert len(v) == 1
+            testa, dati = v[0].split("\r\n\r\n", 1)
+            riga, *campi = testa.split("\r\n")
+            m, r, uno = riga.split(" ")
+            c = dict(x.split("=") for x in campi)
+            assert m == "POST" and uno == "1" and len(campi) >= 2 and int(c["ContentLength"]) == len(dati.encode())
+            assert r in ("conn", "config", "preset", "all", "brightness", "disconn"), r
+            d = json.loads(dati) if dati else None
+        except Exception as e:
+            self.sbagliati.append(repr(e))
+            return -1
+        self.visti.append((time.monotonic(), r, d))
+        self.ultimo = time.monotonic()
+        if r == "config":
+            self.config = d["waterBlockScreen"]["id"]
+            self.luce = d["waterBlockScreen"]["brightness"]
+        elif r == "preset":
+            self.config = {**self.config, **d}
+        elif r == "brightness":
+            self.luce = d["value"]
+        elif r == "disconn":
+            self.config = None
+        if r == "conn":
+            self.coda.append(schermo.messaggio(1, "x", {"version": {"firmware": "V1.0.10"}}))
+        return len(b)
+
+    def read(self, n):
+        return list(self.coda.pop(0)) if self.coda else []
+
+    def close(self):
+        self.aperti -= 1
+
+
+class AdbFinto:
+    def __init__(self, usb, porta=0):
+        self.usb, self.file, self.comandi = usb, {"altro.png": b"x"}, []
+        self.s = socket.create_server(("127.0.0.1", porta))
+        self.porta = self.s.getsockname()[1]
+        threading.Thread(target=self._giro, daemon=True).start()
+
+    def _giro(self):
+        while True:
+            threading.Thread(target=self._uno, args=(self.s.accept()[0],), daemon=True).start()
+
+    def immagine(self):
+        from PIL import Image, ImageDraw, ImageFont
+        u = self.usb
+        viva = u.config and time.monotonic() - u.ultimo < 10
+        im = Image.new("RGB", (2240, 1080), "#1a0508" if viva else "#101014")
+        f = self.file.get(u.config["media"][0]) if viva else None
+        if f and f[:2] == b"\xff\xd8":
+            im = Image.open(io.BytesIO(f)).convert("RGB")
+        d, grande, piccolo = ImageDraw.Draw(im), ImageFont.truetype("bahnschrift.ttf", 130), ImageFont.truetype("bahnschrift.ttf", 60)
+        if viva:
+            for i, x in enumerate(u.config["sysinfoDisplay"]):
+                if x:
+                    p = (120 + i % 3 * 700, 200 + i // 3 * 420)
+                    d.text(p, x, u.config["settings"]["titleColor"], piccolo)
+                    d.text((p[0], p[1] + 80), "42", u.config["settings"]["contentColor"], grande)
+        else:
+            d.text((800, 480), "STANDBY", "#666", grande)
+        b = io.BytesIO()
+        im.save(b, "PNG", compress_level=1)
+        return b.getvalue()
+
+    def _uno(self, s):
+        t, qui = schermo.Adb._tanti, False
+        with s:
+            try:
+                while True:
+                    c = t(s, int(t(s, 4), 16)).decode()
+                    self.comandi.append(c)
+                    if c == "host:devices-l":
+                        r = b"TELEFONO device product:pixel model:Pixel device:pixel transport_id:1\nABC device product:cm16 model:cm16 device:cm16 transport_id:2\n"
+                        s.sendall(b"OKAY%04x" % len(r) + r)
+                        return
+                    if c.startswith("host:transport:"):
+                        assert c.endswith(":ABC"), "dispositivo sbagliato"
+                        qui = True
+                        s.sendall(b"OKAY")
+                    elif c == "exec:screencap -p" and qui:
+                        s.sendall(b"OKAY" + self.immagine())
+                        return
+                    elif c == "exec:ls /sdcard/pcMedia/" and qui:
+                        s.sendall(b"OKAY" + "\n".join(self.file).encode())
+                        return
+                    elif c.startswith("exec:rm -f /sdcard/pcMedia/doku_") and qui:
+                        self.file.pop(c.rsplit("/", 1)[1], None)
+                        s.sendall(b"OKAY")
+                        return
+                    elif c == "sync:" and qui:
+                        s.sendall(b"OKAY")
+                        assert t(s, 4) == b"SEND"
+                        dove, b = t(s, struct.unpack("<I", t(s, 4))[0]).decode(), b""
+                        while t2 := t(s, 4):
+                            n = struct.unpack("<I", t(s, 4))[0]
+                            if t2 == b"DONE":
+                                break
+                            assert t2 == b"DATA" and n <= 65536
+                            b += t(s, n)
+                        self.file[dove.rsplit(",", 1)[0].removeprefix("/sdcard/pcMedia/")] = b
+                        s.sendall(b"OKAY" + struct.pack("<I", 0))
+                    else:
+                        s.sendall(b"FAIL0002no")
+                        return
+            except (OSError, AssertionError, ValueError):
+                return
+
+
+def monta():
+    """Sostituisce la ricerca USB vera. Restituisce (usb, adb)."""
+    u = Usb()
+    a = AdbFinto(u)
+    u.presente = True
+    schermo._cerca = lambda: b"finto" if u.presente else None
+    schermo._apri = lambda p: u.open()
+    crea = schermo.Adb.__init__
+    schermo.Adb.__init__ = lambda self, exe, casa, porta=0: crea(self, exe, casa, a.porta)
+    return u, a

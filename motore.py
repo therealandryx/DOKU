@@ -19,6 +19,7 @@ import cs2
 import govee
 import msi
 import musica
+import schermo
 import permesso as perm
 import programmi
 import ram
@@ -38,7 +39,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "musica": musica.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",
@@ -163,6 +164,8 @@ class Motore:
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
+        self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
+        self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo")
         nuovo = not self.imp["cs2"]["token"]
         if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
             self.imp["cs2"]["token"] = secrets.token_hex(12)
@@ -633,6 +636,7 @@ class Motore:
             self.imp["acceso"] = era                     # alla prossima apertura riparte com'era
         self.vivo = False
         self.giro.join(1)
+        self.schermo.chiudi()
         if self.imp["alla_chiusura"] == "spegni":        # le lentissime potrebbero non aver ancora ricevuto il nero
             for l in self.luci():
                 if l.lenta:
@@ -657,7 +661,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aggiorna": i["aggiorna"], "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
+                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti", "punti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}

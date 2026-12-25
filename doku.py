@@ -33,7 +33,7 @@ class Api:
         return {"questa": self._agg.versione, "pronta": self._agg.pronta}
 
     def rapporto(self):
-        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida))
+        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe()))
         if ok:
             ram.apri_discord()
         return ok
@@ -193,6 +193,29 @@ class Api:
         return {"titolo": titolo, "testo": testo, "col": np.clip(m.tutto(np.linspace(0, 1, 64), time.time()), 0, 255).astype(int).ravel().tolist(),
                 "livelli": [round(float(x), 3) for x in m.musica.an.liv], "uscite": m.musica.uscite, "comanda": m.cs2.comanda(m.imp["cs2"]["attivo"])}
 
+    # ---------- Schermo del dissipatore ----------
+    def schermo_vista(self):
+        return self._m.schermo.vista()
+
+    def schermo_imposta(self, dati):
+        self._m.schermo.imposta(dati)
+        self._m.salva()
+
+    def schermo_mini(self):
+        return self._m.schermo.mini()
+
+    def schermo_carica(self, pezzo, primo):
+        return self._m.schermo.carica(pezzo, primo)
+
+    def schermo_aggiungi(self, nome, tipo, mini):
+        errore = self._m.schermo.aggiungi(nome, tipo, mini)
+        self._m.salva()
+        return errore
+
+    def schermo_elimina(self, file):
+        self._m.schermo.elimina(file)
+        self._m.salva()
+
     def cs2_collega(self, si):
         self._m.cs2.collega() if si else self._m.cs2.scollega()
         return self._m.stato()
@@ -218,6 +241,7 @@ class Api:
 def main():
     if "--prova" in sys.argv:                            # la versione nuova parte su questo PC? (lo chiede aggiorna.py)
         finestra.prepara()
+        import hid  # noqa: F401  (lo schermo del dissipatore)
         import soundcard  # noqa: F401  (la modalità Musica: se manca un pezzo, meglio saperlo prima di installare)
         sys.exit(0 if (QUI / "ui" / "index.html").is_file() else 1)
     if "--ram-installa" in sys.argv:                     # da amministratore, chiamato da permesso.py
