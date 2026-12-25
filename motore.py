@@ -24,6 +24,7 @@ import schermo
 import permesso as perm
 import programmi
 import ram
+import tuya
 from effetti import disegna
 
 QUI = Path(__file__).resolve().parent
@@ -40,7 +41,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_segue": False, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "mouse": {}, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
@@ -112,6 +113,7 @@ class Luce:
     def __init__(self, id, nome, tipo, pos, manda, fps=FPS, prese=(), ram=False, pezzo=""):
         self.id, self.nome, self.tipo, self.pos, self.manda, self.fps = id, nome, tipo, pos, manda, fps
         self.prese, self.ram, self.lenta = list(prese), ram, fps == LENTISSIMO
+        self.soglia = 14                                 # solo le lente: quanto deve cambiare il colore per rimandarlo
         self.pezzo = pezzo                               # "gpu", "ram", "madre" o niente: serve al controllo guidato
         self.modi = 1                                    # in quanti modi si può comandare (solo le MSI: più di uno)
         self.ultimo, self.quando, self.lampo, self.nata = None, 0.0, 0.0, time.monotonic()
@@ -165,6 +167,7 @@ class Motore:
             pass
         self.imp["scena"] = pulisci(self.imp["scena"])
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
+        self.imp["tuya"] = tuya.pulisci(self.imp["tuya"])
         self.imp["mouse"] = bolt.pulisci(self.imp["mouse"])   # la luce che aveva il mouse Fnatic prima di DOKU
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
@@ -177,7 +180,7 @@ class Motore:
         self.lock = threading.RLock()
         self.inizio, self.prima = time.time(), None      # prima = (scena, inizio, quando è cambiata): serve alla dissolvenza
         self.livello = 0.0                               # 0 spento .. 1 acceso, sale e scende piano
-        self.orgb, self.gv = {}, {}
+        self.orgb, self.gv, self.tu = {}, {}, {}
         self.client = self.proc = None
         self.cercando, self.admin, self.avviso, self.disturbi = False, False, "", []
         self.ram_auto = perm.pronto()                    # la RAM parte da sola?
@@ -190,6 +193,8 @@ class Motore:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
+        for id in self.imp["tuya"]:
+            self._tuya_avvia(id)
         self.segui = None                                # il mouse Fnatic che va a tempo con le luci
         if self.imp["mouse_segue"] is True:
             self.mouse_segui(True)
@@ -243,7 +248,7 @@ class Motore:
 
     # ---------- luci ----------
     def luci(self):
-        return [*self.orgb.values(), *self.gv.values()]
+        return [*self.orgb.values(), *self.gv.values(), *(l for l in self.tu.values() if l.striscia.pronta)]
 
     def cerca(self, permesso=False):
         with self.lock:
@@ -270,6 +275,48 @@ class Motore:
             self.disturbi = list(programmi.aperti(self._miei()))
         except OSError:
             pass
+
+    # ---------- strisce Tuya ----------
+    def _tuya_avvia(self, id):
+        d = self.imp["tuya"][id]
+        try:
+            chiave = tuya.decifra(d["chiave"])
+        except (OSError, ValueError):                    # impostazioni copiate da un altro PC
+            chiave = ""
+        s = tuya.Striscia(id, chiave, d["ip"], d["versione"], self._tuya_trovata)
+        l = Luce(id, d["nome"], "Wi-Fi", np.array([0.5]), s.colors, 4)
+        l.striscia, l.lenta, l.soglia = s, True, 3       # un colore solo per tutta la striscia
+        if not chiave:
+            s.ko, s.stato = True, "La chiave salvata non si legge su questo PC: togli la striscia e aggiungila di nuovo."
+        self.tu = {**self.tu, id: l}
+        if chiave:
+            s.start()
+        return s
+
+    def _tuya_trovata(self, s):
+        if s.id in self.imp["tuya"]:
+            self.imp["tuya"][s.id].update(ip=s.ip, versione=s.versione)
+            self.salva()
+
+    def tuya_aggiungi(self, id, chiave, nome, ip, versione):
+        """Restituisce l'errore, o niente. Se la chiave non va, la striscia non resta salvata."""
+        self.tuya_togli(id)
+        self.imp["tuya"][id] = {"nome": nome, "ip": ip, "versione": versione, "chiave": tuya.cifra(chiave)}
+        s = self._tuya_avvia(id)
+        s.provata.wait(20)
+        if s.pronta:
+            self.salva()
+            return None
+        self.tuya_togli(id)
+        return s.stato.replace(" Riprovo da solo.", "")
+
+    def tuya_togli(self, id):
+        l = self.tu.get(id)
+        self.tu = {k: v for k, v in self.tu.items() if k != id}
+        if l:
+            l.striscia.ferma()
+        self.imp["tuya"].pop(id, None)
+        self.salva()
 
     def _cerca_govee(self):
         trovate = govee.cerca()
@@ -507,6 +554,8 @@ class Motore:
                 l.nata, l.insieme, l.quando, l.ultimo, l.eff = m, True, 0.0, None, None
             for l in self.gv.values():
                 l.govee._rearm = [m]                     # rientra nello streaming, se l'app Govee l'aveva fatta uscire
+            for l in self.tu.values():
+                l.striscia.riparti()                     # se l'app Tuya l'aveva messa su un'altra modalità
             self.inizio, self.prima = time.time(), None
         self.salva()
         threading.Thread(target=self._cerca_govee, daemon=True).start()      # quelle accese dopo DOKU
@@ -628,7 +677,7 @@ class Motore:
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]
-                    if l.ultimo and np.abs(c - v).max() < ((8 if self.peso > 0 else 1) if l.scheda or not c.any() else 14):
+                    if l.ultimo and np.abs(c - v).max() < ((8 if self.peso > 0 else 1) if l.scheda or not c.any() else l.soglia):
                         continue
                 elif m < l.lampo:                        # "Quale è?": tre bagliori bianchi
                     b = 0.5 - 0.5 * np.cos((l.lampo - m) * 2 * np.pi / 0.8)
@@ -689,6 +738,8 @@ class Motore:
         self._scrivi()
         for l in self.gv.values():
             l.govee.stop()
+        for l in self.tu.values():
+            l.striscia.ferma(self.imp["alla_chiusura"] == "spegni")
         self._stacca()
         self._ferma_openrgb()
         if self.ram_auto:

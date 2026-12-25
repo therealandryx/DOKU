@@ -5,12 +5,15 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import finta_striscia
 import finto_mouse
 import finto_schermo
 import motore
 
 USB, ADB = finto_schermo.monta()
 finto_mouse.monta()
+finta_striscia.Striscia()
+motore.tuya.cerca = lambda solo=None, secondi=8: {finta_striscia.ID: {"ip": "127.0.0.1", "versione": "3.3"}}
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None

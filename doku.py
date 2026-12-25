@@ -16,6 +16,7 @@ import msi
 import musica
 import permesso
 import ram
+import tuya
 from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
 
 
@@ -34,7 +35,8 @@ class Api:
         return {"questa": self._agg.versione, "pronta": self._agg.pronta}
 
     def rapporto(self):
-        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe()))
+        ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, self._m.schermo.righe(),
+                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()]))
         if ok:
             ram.apri_discord()
         return ok
@@ -168,6 +170,25 @@ class Api:
         self._m.imp["mouse"] = prima
         self._m.salva()
 
+    # ---------- strisce Tuya: la chiave entra e non torna mai indietro ----------
+    def tuya_lista(self):
+        return [{"id": k, "nome": l.nome, "stato": l.striscia.stato} for k, l in self._m.tu.items()]
+
+    def tuya_cerca(self):
+        try:
+            return {"trovate": [{"id": k, **d} for k, d in tuya.cerca().items() if k not in self._m.tu]}
+        except tuya.Guaio as e:
+            return {"errore": str(e)}
+
+    def tuya_aggiungi(self, id, chiave, nome, ip, versione):
+        chiave = str(chiave).strip()
+        if len(chiave) != 16 or not chiave.isascii():
+            return "La chiave è lunga 16 caratteri: ricontrolla di averla copiata tutta."
+        return self._m.tuya_aggiungi(str(id), chiave, str(nome).strip()[:40] or "Striscia Tuya", str(ip), str(versione))
+
+    def tuya_togli(self, id):
+        self._m.tuya_togli(id)
+
     def presa(self, id, i, n):
         self._m.presa(id, int(i), int(n))
         return self._m.stato()
@@ -289,6 +310,7 @@ def main():
     if "--prova" in sys.argv:                            # la versione nuova parte su questo PC? (lo chiede aggiorna.py)
         finestra.prepara()
         import hid  # noqa: F401  (lo schermo del dissipatore)
+        import tinytuya.scanner  # noqa: F401  (le strisce Tuya)
         import soundcard  # noqa: F401  (la modalità Musica: se manca un pezzo, meglio saperlo prima di installare)
         sys.exit(0 if (QUI / "ui" / "index.html").is_file() else 1)
     if "--ram-installa" in sys.argv:                     # da amministratore, chiamato da permesso.py

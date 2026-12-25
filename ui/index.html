@@ -161,6 +161,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .punti p{flex-basis:100%;font-size:14px;color:var(--tenue)}
 .punti label{display:flex;align-items:center;gap:8px;font-size:14px}
 .punti select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
+.punti input[type=text],.punti input[type=password]{height:40px;width:190px;padding:0 12px;border-radius:10px;border:1px solid var(--bordo);background:var(--piano);color:var(--testo);font:inherit}
 .punti .tre{display:flex;gap:8px}
 .rotella{width:14px;height:34px;border-radius:7px;flex:none}
 .punti input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
@@ -361,6 +362,7 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
     <div id="avvisi"></div>
     <div id="lista"></div>
     <div id="mouse"></div>
+    <div id="tuya"></div>
     <div class="fondo">
       <button class="sec" id="cerca">Cerca di nuovo</button>
       <button class="sec" id="permesso" title="Windows chiede il permesso una volta sola, poi la RAM parte con DOKU">Attiva anche la RAM</button>
@@ -721,6 +723,29 @@ async function vediMouse() {
   r.agg = x => { torna.hidden = !x.cambiato; nota.textContent = x.segue ? x.stato || "Sta seguendo DOKU" : "Mouse, 1 punto luce nella rotella"; }; r.agg(m); scelta.value = m.segue || !m.cambiato ? "segue" : "fisso"; vedi(); $("mouse").replaceChildren(r); requestAnimationFrame(giro);
 }
 
+/* Strisce Wi-Fi Tuya: la chiave si scrive una volta e resta su questo PC */
+async function vediTuya() {
+  let v; try { v = await api.tuya_lista(); } catch { return; }
+  if (!$("tuya").firstChild) {
+    const cerca = el("button", {type: "button", className: "sec", textContent: "Cerca strisce Tuya"}), mie = el("div", {className: "punti"}), trovate = el("div");
+    const r = el("div", {className: "riga"}, el("div", {}, el("strong", {textContent: "Strisce Tuya"}), el("small", {textContent: "Wi-Fi, app Smart Life o Tuya Smart"})), cerca, mie, trovate);
+    trovate.style.gridColumn = "1/-1";
+    const scheda = d => {
+      const nome = el("input", {type: "text", value: "Scrivania", maxLength: 40}), chiave = el("input", {type: "password", autocomplete: "off", maxLength: 40}), ok = el("button", {type: "button", className: "sec", textContent: "Collega"});
+      const f = el("div", {className: "punti"}, el("p", {textContent: `Dispositivo ${d.id}`}), el("label", {}, "Nome", nome), el("label", {}, "Chiave", chiave), ok);
+      ok.onclick = async () => { ok.disabled = true; ok.textContent = "Mi collego…"; let e; try { e = await api.tuya_aggiungi(d.id, chiave.value, nome.value, d.ip, d.versione); } catch { e = "Non riesco a collegarla: riprova"; }
+        ok.disabled = false; ok.textContent = "Collega"; if (e) return toast(e); chiave.value = ""; f.remove(); toast("Fatto: la striscia segue DOKU"); S = await api.stato(); mostra(); vediTuya(); };
+      return f;
+    };
+    cerca.onclick = async () => { cerca.disabled = true; cerca.textContent = "Cerco…"; let x; try { x = await api.tuya_cerca(); } catch { x = {errore: "La ricerca non è riuscita: riprova"}; } cerca.disabled = false; cerca.textContent = "Cerca strisce Tuya";
+      if (x.errore) return toast(x.errore);
+      trovate.replaceChildren(el("div", {className: "punti"}, el("p", {textContent: x.trovate.length ? "Serve la chiave della striscia (Local Key): chiedi ad Andrea come trovarla, ma non mandarla a nessuno. Resta cifrata su questo PC." : "Non ho trovato altri dispositivi Tuya. La striscia deve essere accesa e sullo stesso Wi-Fi del PC."})), ...x.trovate.map(scheda)); };
+    r.agg = v => mie.replaceChildren(...v.flatMap(t => [el("p", {textContent: `${t.nome}: ${t.stato || "collegata, segue DOKU"}`}), el("button", {type: "button", className: "sec", textContent: `Togli ${t.nome}`, onclick: async () => { await api.tuya_togli(t.id); S = await api.stato(); mostra(); vediTuya(); }})]));
+    $("tuya").replaceChildren(r);
+  }
+  $("tuya").firstChild.agg(v);
+}
+
 /* ---- CS2: finché comanda lui, i colori della striscia arrivano dal motore ---- */
 let vivo = null;
 async function gioco() {
@@ -1070,7 +1095,7 @@ $("rivedi").onclick = () => entrata();
 $("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);
 $("lum").oninput = e => { S.luminosita = e.target.value / 100; manda("luminosita", S.luminosita); mostra(); };
 $("vel").oninput = e => accendi({...S.scena, velocita: aVel(+e.target.value)}, {tieni: true});
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") vediMouse(); });
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") { vediMouse(); vediTuya(); } });
 document.querySelector("nav").onkeydown = e => { const t = [...document.querySelectorAll("nav button")], i = t.indexOf(document.activeElement), d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d && i >= 0) { const b = t[(i + d + t.length) % t.length]; b.focus(); b.click(); } };
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => api.finestra(b.dataset.f));
 $("sincro").onclick = async () => {
