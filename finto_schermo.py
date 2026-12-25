@@ -58,6 +58,7 @@ class Usb:
 class AdbFinto:
     def __init__(self, usb, porta=0):
         self.usb, self.file, self.comandi = usb, {"altro.png": b"x"}, []
+        self.posti = [(120 + i % 3 * 700, 200 + i // 3 * 420) for i in range(6)]       # quelli veri non li so
         self.s = socket.create_server(("127.0.0.1", porta))
         self.porta = self.s.getsockname()[1]
         threading.Thread(target=self._giro, daemon=True).start()
@@ -78,12 +79,17 @@ class AdbFinto:
         if viva:
             for i, x in enumerate(u.config["sysinfoDisplay"]):
                 if x:
-                    p = (120 + i % 3 * 700, 200 + i // 3 * 420)
-                    d.text(p, x, u.config["settings"]["titleColor"], piccolo)
-                    d.text((p[0], p[1] + 80), "42", u.config["settings"]["contentColor"], grande)
+                    p = self.posti[i]
+                    d.text(p, x[10:] if x.startswith("Fan Speed ") else x, u.config["settings"]["titleColor"], piccolo)
+                    v = u.config["settings"]["contentColor"]
+                    if not (len(v) == 9 and v[1:3] == "00"):                 # #AARRGGBB trasparente
+                        d.text((p[0], p[1] + 80), "42RPM" if x.startswith("Fan") else "42", v, grande)
         else:
             d.text((800, 480), "STANDBY", "#666", grande)
-        b = io.BytesIO()
+        return im
+
+    def png(self):
+        b, im = io.BytesIO(), self.immagine()
         im.save(b, "PNG", compress_level=1)
         return b.getvalue()
 
@@ -103,7 +109,11 @@ class AdbFinto:
                         qui = True
                         s.sendall(b"OKAY")
                     elif c == "exec:screencap -p" and qui:
-                        s.sendall(b"OKAY" + self.immagine())
+                        s.sendall(b"OKAY" + self.png())
+                        return
+                    elif c == "exec:screencap" and qui:
+                        im = self.immagine().convert("RGBA")
+                        s.sendall(b"OKAY" + struct.pack("<IIII", *im.size, 1, 0) + im.tobytes())
                         return
                     elif c == "exec:ls /sdcard/pcMedia/" and qui:
                         s.sendall(b"OKAY" + "\n".join(self.file).encode())

@@ -264,6 +264,8 @@ def main():
         api._agg.avvia()
     win = api._win = webview.create_window("DOKU", str(QUI / "ui" / "index.html"), js_api=api, width=1120, height=800,
                                            min_size=(760, 600), background_color="#0c1212")
+    # lo sfondo di CS2 per lo schermo del dissipatore lo disegna la pagina
+    motore.schermo.disegna = lambda cosa: win.evaluate_js(f"disegnaCs2({json.dumps(cosa)})")
     try:
         finestra.prepara()
         win.events.before_show += lambda: finestra.togli_barra(win)

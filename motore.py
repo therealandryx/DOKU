@@ -181,6 +181,7 @@ class Motore:
             msi.scheda().cambia(max(0, self.imp["msi"] or 0))
         self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
         self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
+        self.schermo.cs2, self.schermo.salva = self.cs2.per_schermo, self.salva
         if nuovo:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)

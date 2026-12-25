@@ -8,7 +8,7 @@ from pathlib import Path
 import finto_schermo
 import motore
 
-finto_schermo.monta()
+USB, ADB = finto_schermo.monta()
 motore.FILE = Path(tempfile.mkdtemp()) / "impostazioni.json"
 motore.Motore.cerca = lambda self, permesso=False: None
 motore.Motore._collega = lambda self: None
@@ -43,7 +43,33 @@ def finta_ricerca(permesso=False):                       # col permesso compaion
 M.cerca = finta_ricerca
 API._agg.cambi = lambda: [{"titolo": "Aggiornamento di prova", "voci": ["Una novità finta, per vedere il popup."]}]
 M.prima_volta, API._agg.pronta = False, 9         # si vedono le novità e "Aggiornamento disponibile"
-PONTE = """<script>window.pywebview={api:new Proxy({},{get:(_,k)=>k==="then"?undefined:(...a)=>fetch("/api/"+k,{method:"POST",body:JSON.stringify(a)}).then(r=>r.json())})}</script>"""
+PONTE = """<script>window.pywebview={api:new Proxy({},{get:(_,k)=>k==="then"?undefined:(...a)=>fetch("/api/"+k,{method:"POST",body:JSON.stringify(a)}).then(r=>r.json())})};setInterval(async()=>{const c=await window.pywebview.api.disegno_chiesto();if(c)window.pywebview.api.disegno_fatto(disegnaCs2(c))},300)</script>"""
+
+
+class Pennello:
+    """Al posto di evaluate_js: il disegno lo chiede la pagina."""
+    def __init__(self):
+        self.cosa, self.fatto, self.ris = None, threading.Event(), ""
+
+    def __call__(self, cosa):
+        self.fatto.clear()
+        self.cosa = cosa
+        if not self.fatto.wait(8):
+            raise OSError("pagina chiusa")
+        return self.ris
+
+    def chiesto(self):
+        c, self.cosa = self.cosa, None
+        return c
+
+    def finito(self, ris):
+        self.ris = ris
+        self.fatto.set()
+
+
+M.schermo.disegna = P = Pennello()
+API.disegno_chiesto, API.disegno_fatto = P.chiesto, P.finito
+API.posti_finti = lambda p: (setattr(ADB, "posti", p), M.schermo.imp.update(posti=None), setattr(M.schermo, "_prove", 0))[0]
 
 
 class Pagina(BaseHTTPRequestHandler):

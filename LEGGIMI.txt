@@ -35,6 +35,8 @@ DOKU usa il Game State Integration, la funzione ufficiale di Valve: non modifica
 SCHERMO DEL DISSIPATORE ROG RYUO IV (scheda "Schermo", compare se il dissipatore è collegato)
 Vedi cosa mostra lo schermo. Per cambiarlo chiudi ASUS Info Hub, poi premi "Comandalo da DOKU": puoi mettere
 foto, GIF e video tuoi, scegliere le scritte, i colori e la luminosità. Quando smetti o chiudi DOKU, torna com'era.
+In partita a CS2 (se è collegato nella scheda CS2) mostra logo, mappa, punteggio e i tuoi dati dal vivo.
+La prima volta fa 10 secondi di prova con le scritte una per una: è normale.
 La temperatura del processore non c'è: Windows non la dà senza un driver in più.
 
 LAMPI

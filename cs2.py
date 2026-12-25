@@ -36,6 +36,7 @@ CFG = '''"DOKU"
     "player_id"           "1"
     "player_state"        "1"
     "player_weapons"      "1"
+    "player_match_stats"  "1"
   }
 }
 '''
@@ -190,9 +191,15 @@ class Cs2:
         self.demo, self.finta, self.passo = None, None, ""     # demo = (id, inizio): un effetto provato dalla finestra
         self.azzera()
         self._server()
+        try:                                             # collegato da una versione vecchia: il file di DOKU va rifatto
+            f = self.cartella and self.cartella / NOME_CFG
+            if f and f.is_file() and f.read_text("utf-8") != self._testo():
+                f.write_text(self._testo(), "utf-8")
+        except (OSError, ValueError):
+            pass
 
     def azzera(self):
-        self.d, self.at, self.ev, self.bomba_da = {}, 0.0, [], None
+        self.d, self.at, self.ev, self.bomba_da, self.mie = {}, 0.0, [], None, {}
 
     def _server(self):
         cs = self
@@ -256,6 +263,9 @@ class Cs2:
     def aggiorna(self, d):
         with self.lock:
             prima, self.d, self.at = self.d, d, time.monotonic()
+            g = d.get("player") or {}
+            if g.get("team") and g.get("steamid") == (d.get("provider") or {}).get("steamid"):
+                self.mie = {**(g.get("match_stats") or {}), "team": g["team"]}      # restano anche mentre guardo un compagno
             if not prima or not (d.get("map") or {}).get("name"):
                 self.bomba_da = None if (d.get("round") or {}).get("bomb") != "planted" else self.at
                 return
@@ -299,6 +309,28 @@ class Cs2:
                     "bomba": ora - self.bomba_da if self.bomba_da is not None else None,
                     "fuoco": min(1.0, st.get("burning", 0) / 255), "flash": min(1.0, st.get("flashed", 0) / 255),
                     "vince": "CT" if ct > t else "T" if t > ct else "", "ev": [(ora - a, b, c) for a, b, c in self.ev]}
+
+    def per_schermo(self):
+        """Per lo schermo del dissipatore: (cosa disegnare, sei scritte, allarme), o None fuori dalla partita.
+        Il disegno cambia di rado, le scritte dal vivo."""
+        if not (self.finta or self.in_partita()):
+            return None
+        with self.lock:
+            s, m, pl, k = self.situazione(), self.d.get("map") or {}, self.d.get("player") or {}, self.mie
+            st = pl.get("state") or {}
+            arma = next((w for w in (pl.get("weapons") or {}).values() if w.get("state") in ("active", "reloading")), {})
+            nome = re.sub(r"^(de|cs|ar)_", "", str(m.get("name") or "").rsplit("/", 1)[-1]).replace("_", " ").title()
+            vivo = s["io"] and s["vita"] > 0
+            dis = {"mappa": nome[:18] or "CS2", "squadra": k.get("team", ""), "ct": (m.get("team_ct") or {}).get("score", 0),
+                   "t": (m.get("team_t") or {}).get("score", 0), "fine": s["fase"] == "gameover", "riscaldamento": s["fase"] == "warmup"}
+            colpi = f"COLPI {arma['ammo_clip']}/{arma.get('ammo_reserve', 0)}" if vivo and "ammo_clip" in arma else ""
+            resta = max(0, math.ceil(BOMBA - s["bomba"])) if s["bomba"] is not None else None
+            r = self.d.get("round") or {}
+            fase = (f"BOMBA {resta}" if resta is not None else "PARTITA FINITA" if dis["fine"] else "RISCALDAMENTO" if dis["riscaldamento"]
+                    else f"VINCE {r['win_team']}" if r.get("phase") == "over" and r.get("win_team") else "ACQUISTI" if s["fase"] == "freezetime" else "IN GIOCO")
+            scritte = [f"VITA {st.get('health', 100)}" if vivo else "ELIMINATO", f"ARMATURA {st.get('armor', 0)}" if vivo else "", colpi,
+                       f"K {k.get('kills', 0)}  D {k.get('deaths', 0)}", f"SOLDI {st.get('money', 0)}" if s["io"] else "", fase]
+            return dis, scritte, bool(resta is not None or vivo and s["vita"] <= 30)
 
     def comanda(self, attivo):
         """Le luci devono seguire CS2 in questo momento?"""
@@ -351,9 +383,11 @@ class Cs2:
 
     def _recita(self, stop):
         """Manda gli stessi dati che manderebbe il gioco, in una partita accelerata di circa 50 secondi."""
-        S = {"fase": "freezetime", "k": 0, "hs": 0, "vita": 100, "fuoco": 0, "flash": 0, "arma": "ak47", "bomba": None, "vince": None, "ct": 9, "t": 7}
+        S = {"fase": "freezetime", "k": 0, "hs": 0, "vita": 100, "fuoco": 0, "flash": 0, "arma": "ak47", "bomba": None, "vince": None, "ct": 9, "t": 7, "tot": 14, "morti": 9, "soldi": 4200}
 
         def passo(testo, secondi, **cambia):
+            S["tot"] += max(0, cambia.get("k", S["k"]) - S["k"])
+            S["morti"] += cambia.get("vita") == 0
             S.update(cambia)
             self.passo = testo
             r = {"phase": S["fase"]}
@@ -363,8 +397,9 @@ class Cs2:
                 r["win_team"] = S["vince"]
             self.aggiorna({"provider": {"steamid": "1"}, "round": r,
                            "map": {"name": "de_mirage", "phase": "live", "team_ct": {"score": S["ct"]}, "team_t": {"score": S["t"]}},
-                           "player": {"steamid": "1", "team": "CT", "weapons": {"w": {"name": "weapon_" + S["arma"], "state": "active"}},
-                                      "state": {"health": S["vita"], "burning": S["fuoco"], "flashed": S["flash"],
+                           "player": {"steamid": "1", "team": "CT", "weapons": {"w": {"name": "weapon_" + S["arma"], "state": "active", **({} if "knife" in S["arma"] else {"ammo_clip": 30 - 4 * S["k"], "ammo_reserve": 90})}},
+                                      "match_stats": {"kills": S["tot"], "deaths": S["morti"], "assists": 3},
+                                      "state": {"health": S["vita"], "armor": min(100, S["vita"]), "money": S["soldi"], "burning": S["fuoco"], "flashed": S["flash"],
                                                 "round_kills": S["k"], "round_killhs": S["hs"]}}})
             return stop.wait(secondi)
         copione = [
