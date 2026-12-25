@@ -1,5 +1,12 @@
 [
   {
+    "titolo": "Sfondi del dissipatore più sicuri",
+    "voci": [
+      "DOKU non cancella più un video mentre lo schermo del dissipatore lo sta ancora usando.",
+      "Se il dissipatore resta fermo su una schermata: spegni il PC, stacca la corrente per 30 secondi e riaccendi."
+    ]
+  },
+  {
     "titolo": "Schermo del dissipatore più affidabile",
     "voci": [
       "Quando cambi sfondo, DOKU aspetta che il video sia pronto sullo schermo prima di farlo partire."

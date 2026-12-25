@@ -16,6 +16,7 @@ class Usb:
     def __init__(self):
         self.dati = None
         self.visti, self.config, self.luce, self.ultimo, self.aperti, self.sbagliati, self.coda = [], None, 85, 0.0, 0, [], []
+        self.lasciati = {}                               # {video: quando ha smesso di vedersi}
 
     def open(self):
         self.aperti += 1
@@ -39,6 +40,8 @@ class Usb:
         self.visti.append((time.monotonic(), r, d))
         self.ultimo = time.monotonic()
         if r == "config":
+            for x in (self.config or {}).get("media", []):
+                self.lasciati[x] = time.monotonic()
             self.config = d["waterBlockScreen"]["id"]
             self.luce = d["waterBlockScreen"]["brightness"]
             self.partito = time.monotonic()
@@ -199,6 +202,9 @@ class AdbFinto:
                         s.sendall(b"OKAY" + "\n".join(self.file).encode())
                         return
                     elif c.startswith("exec:rm -f /sdcard/pcMedia/doku_") and qui:
+                        n, u = c.split("/pcMedia/")[1].split()[0], self.usb
+                        if n in (u.config or {}).get("media", []) or time.monotonic() - u.lasciati.get(n, -99) < 3:
+                            u.sbagliati.append(f"cancellato mentre si vede: {n}")
                         self.file.pop(c.rsplit("/", 1)[1], None)
                         s.sendall(b"OKAY")
                         return

@@ -411,6 +411,7 @@ class Schermo:
             self._neon = {}
         self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
         self._neon_vuole = ("", 0.0)
+        self._ultimo, self.errore_sfondo = ("", 0.0), ""                                  # (video mandato allo schermo, quando)
         self.misure = ""                                 # del controllo sull'ultimo messaggio, per capire cosa non va
         self._visita, self._posta = None, threading.Lock()     # il messaggio in vista adesso; uno alla volta
         self.giro = threading.Thread(target=self._giro, daemon=True)
@@ -458,7 +459,7 @@ class Schermo:
         try:
             self.casa.mkdir(parents=True, exist_ok=True)
             self.adb.metti(file, dati)
-            self.adb.pronto(file, len(dati))
+            self._con_calma(file, len(dati))
             (self.casa / file).write_bytes(dati)
             (self.casa / f"{file}.mini").write_bytes(base64.b64decode(mini.split(",")[-1])[:200_000])
         except (OSError, ValueError, subprocess.SubprocessError) as e:
@@ -497,11 +498,31 @@ class Schermo:
             except (OSError, subprocess.SubprocessError) as e:
                 self.errore = str(e)[:120]
             self._visita = None
-            try:
-                self.adb.togli(nome)
-            except (OSError, subprocess.SubprocessError):
-                pass                                     # ci riprova _togli_orfani al prossimo collegamento
+            self._togli_poi(nome)
             return v["esito"]
+
+    def _con_calma(self, nome, quanto):
+        """Aspetta il file appena copiato. Se il controllo non riesce si prova lo stesso: uno sfondo non deve restare fermo per questo."""
+        try:
+            self.adb.pronto(nome, quanto, 0.6)
+        except (OSError, subprocess.SubprocessError) as e:
+            self.errore_sfondo = f"{type(e).__name__}: {e}"[:120]
+
+    def _togli_poi(self, *nomi, tra=8.0):
+        """Cancella dal dissipatore, ma con calma: cambiare sfondo gli costa un paio di secondi, e se il video sparisce mentre lo usa
+        il suo lettore può restare bloccato. Quello che non si riesce a togliere lo ritrova _togli_orfani."""
+        def via():
+            for n in nomi:
+                v = self._visita
+                if not self.collegato or n in (self._ultimo[0], v and v["file"]) or time.monotonic() - self._ultimo[1] < 4:
+                    continue
+                try:
+                    self.adb.togli(n)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        t = threading.Timer(tra, via)
+        t.daemon = True
+        t.start()
 
     def _si_vede(self, v, prima, impronta):
         """Confronta la foto dello schermo coi colori del messaggio. None se non si può dire."""
@@ -550,10 +571,7 @@ class Schermo:
         self.imposta({"sfondo": NEON} if self.imp["sfondo"] == file else {})
         for f in (self.casa / file, self.casa / f"{file}.mini"):
             f.unlink(missing_ok=True)
-        try:
-            self.adb.togli(file)
-        except (OSError, subprocess.SubprocessError):
-            pass                                         # resta un file inutile sul dissipatore, nient'altro
+        self._togli_poi(file)
 
     # ---- lo sfondo DOKU: un video per ogni scena. Quelli delle scene pronte sono in film/neon, gli altri li disegna la finestra
     @staticmethod
@@ -583,10 +601,7 @@ class Schermo:
         for f in vecchi:
             f.unlink(missing_ok=True)
             self._neon_su.discard(f.name)
-            try:
-                self.adb.togli(f.name)
-            except (OSError, subprocess.SubprocessError):
-                pass
+        self._togli_poi(*[f.name for f in vecchi])
         self._sveglia.set()
         return True
 
@@ -596,13 +611,13 @@ class Schermo:
             if nome not in self._neon_su:                 # anche se c'è già: l'ultima copia può essersi interrotta a metà
                 b = file.read_bytes()
                 self.adb.metti(nome, b)
-                self.adb.pronto(nome, len(b))
+                self._con_calma(nome, len(b))
             self._neon_su.add(nome)
             self._neon_ora = nome
             if self.imp["sfondo"] == NEON:
                 self._fai.add("tutto")
         except (OSError, subprocess.SubprocessError) as e:
-            self.errore = str(e)[:120]
+            self.errore = self.errore_sfondo = str(e)[:120]
             time.sleep(4)
         self._neon_filo = None
 
@@ -640,9 +655,15 @@ class Schermo:
             sopra = ", ".join(f"{n} {b}" for n, b in self.adb.grandezze().items()) if self.trovato else ""
         except Exception as e:
             adb, sopra = f"{type(e).__name__}: {e}"[:120], ""
+        muove = "non provato"
+        if self.collegato and (a := self.adb.macchie()) is not None:       # due foto: dicono se il video va o è bloccato
+            time.sleep(1)
+            b = self.adb.macchie()
+            muove = "non si sa" if b is None else f"{np.abs(a - b).mean():.1f}, luce {b.mean():.0f}"
         return [f"  trovato: {'sì' if self.trovato else 'no'}, lo comanda DOKU: {'sì' if self.imp['attivo'] else 'no'}, collegato: {'sì' if self.collegato else 'no'}",
                 f"  firmware: {self.firmware or 'non letto'}, messaggi: {self.n}, ultimo errore: {self.errore or 'nessuno'}",
                 f"  adb: {adb}, sfondo: {self.imp['sfondo']}, sfondi tuoi: {len(self.imp['miei'])}",
+                f"  ultimo sfondo mandato: {self._ultimo[0] or 'nessuno'}, {time.monotonic() - self._ultimo[1]:.0f} s fa, errore: {self.errore_sfondo or 'nessuno'}, si muove: {muove}",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
                 f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}",
                 f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}"]
@@ -650,6 +671,8 @@ class Schermo:
     # ---- il filo che parla con lo schermo
     def _manda(self, risorsa, dati=None):
         self.n += 1
+        if risorsa == "config":
+            self._ultimo = (dati["waterBlockScreen"]["id"]["media"][0], time.monotonic())
         if self.h.write(b"\0" + messaggio(self.n, risorsa, dati)) < 0:
             raise OSError("lo schermo non risponde")
 
@@ -751,11 +774,11 @@ class Schermo:
                 self.errore = str(e)[:120]
 
     def _togli_orfani(self):
-        """Disegni di CS2 lasciati dalle versioni 13, 14 e 15, e messaggi rimasti a metà."""
+        """Disegni di CS2 lasciati dalle versioni 13, 14 e 15, messaggi rimasti a metà e sfondi eliminati."""
         try:
             for f in self.adb.ci_sono():
-                if POSTA.fullmatch(f) or MIO.fullmatch(f) and f.endswith(".jpg") and f not in [m["file"] for m in self.imp["miei"]]:
-                    self.adb.togli(f)
+                if POSTA.fullmatch(f) or MIO.fullmatch(f) and f not in [m["file"] for m in self.imp["miei"]]:
+                    self._togli_poi(f)
         except (OSError, subprocess.SubprocessError):
             pass
 
