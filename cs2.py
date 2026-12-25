@@ -311,26 +311,28 @@ class Cs2:
                     "vince": "CT" if ct > t else "T" if t > ct else "", "ev": [(ora - a, b, c) for a, b, c in self.ev]}
 
     def per_schermo(self):
-        """Per lo schermo del dissipatore: (cosa disegnare, sei scritte, allarme), o None fuori dalla partita.
-        Il disegno cambia di rado, le scritte dal vivo."""
+        """Per lo schermo del dissipatore: (animazione, sei scritte, colore), o None fuori dalla partita."""
         if not (self.finta or self.in_partita()):
             return None
         with self.lock:
             s, m, pl, k = self.situazione(), self.d.get("map") or {}, self.d.get("player") or {}, self.mie
-            st = pl.get("state") or {}
+            st, r = pl.get("state") or {}, self.d.get("round") or {}
             arma = next((w for w in (pl.get("weapons") or {}).values() if w.get("state") in ("active", "reloading")), {})
-            nome = re.sub(r"^(de|cs|ar)_", "", str(m.get("name") or "").rsplit("/", 1)[-1]).replace("_", " ").title()
-            vivo = s["io"] and s["vita"] > 0
-            dis = {"mappa": nome[:18] or "CS2", "squadra": k.get("team", ""), "ct": (m.get("team_ct") or {}).get("score", 0),
-                   "t": (m.get("team_t") or {}).get("score", 0), "fine": s["fase"] == "gameover", "riscaldamento": s["fase"] == "warmup"}
-            colpi = f"COLPI {arma['ammo_clip']}/{arma.get('ammo_reserve', 0)}" if vivo and "ammo_clip" in arma else ""
+            nome = re.sub(r"^(de|cs|ar)_", "", str(m.get("name") or "").rsplit("/", 1)[-1]).replace("_", " ").upper()[:14]
+            ct, t = ((m.get(x) or {}).get("score", 0) for x in ("team_ct", "team_t"))
+            vivo, io = s["io"] and s["vita"] > 0, k.get("team", "")
             resta = max(0, math.ceil(BOMBA - s["bomba"])) if s["bomba"] is not None else None
-            r = self.d.get("round") or {}
-            fase = (f"BOMBA {resta}" if resta is not None else "PARTITA FINITA" if dis["fine"] else "RISCALDAMENTO" if dis["riscaldamento"]
-                    else f"VINCE {r['win_team']}" if r.get("phase") == "over" and r.get("win_team") else "ACQUISTI" if s["fase"] == "freezetime" else "IN GIOCO")
-            scritte = [f"VITA {st.get('health', 100)}" if vivo else "ELIMINATO", f"ARMATURA {st.get('armor', 0)}" if vivo else "", colpi,
-                       f"K {k.get('kills', 0)}  D {k.get('deaths', 0)}", f"SOLDI {st.get('money', 0)}" if s["io"] else "", fase]
-            return dis, scritte, bool(resta is not None or vivo and s["vita"] <= 30)
+            chi = s["vince"] if s["fase"] == "gameover" else r.get("win_team") if r.get("phase") == "over" else None
+            ace = any(e < 6 and tipo == "ace" for e, tipo, _ in s["ev"])
+            film = ("bomba" if resta is not None else "ace" if ace else ("vinto" if chi == io else "perso") if chi and io
+                    else "morto" if not vivo else "t" if io == "T" else "ct")
+            fase = (f"BOMBA {resta}" if resta is not None else "ACE!" if ace else "PARTITA FINITA" if s["fase"] == "gameover" else "RISCALDAMENTO" if s["fase"] == "warmup"
+                    else {"vinto": "ROUND VINTO", "perso": "ROUND PERSO"}.get(film) or (nome or "ACQUISTI" if s["fase"] == "freezetime" else "IN GIOCO"))
+            scritte = [f"VITA {st.get('health', 100)}" if vivo else "ELIMINATO", f"ARMATURA {st.get('armor', 0)}" if vivo else "",
+                       f"COLPI {arma['ammo_clip']}/{arma.get('ammo_reserve', 0)}" if vivo and "ammo_clip" in arma else "",
+                       f"K {k.get('kills', 0)}  D {k.get('deaths', 0)}", f"CT {ct}  T {t}", fase]
+            colore = "#ffd25a" if film in ("ace", "vinto", "bomba") else "#ff5a66" if film == "perso" or vivo and s["vita"] <= 30 else "#ffffff"
+            return film, scritte, colore
 
     def comanda(self, attivo):
         """Le luci devono seguire CS2 in questo momento?"""

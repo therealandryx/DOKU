@@ -165,7 +165,7 @@ class Motore:
         self.imp["musica"] = musica.pulisci(self.imp["musica"])
         self.musica, self.peso_m = musica.Musica(self.imp["musica"]), 0.0     # peso_m: 0 = scena, 1 = musica
         self.imp["schermo"] = schermo.pulisci(self.imp["schermo"])
-        self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo")
+        self.schermo = schermo.Schermo(self.imp["schermo"], schermo.Adb(APP / "adb" / "adb.exe", FILE.parent / "adb"), FILE.parent / "schermo", QUI / "film")
         nuovo = not self.imp["cs2"]["token"]
         if nuovo:                                        # la parola d'ordine tra il gioco e DOKU, diversa su ogni PC
             self.imp["cs2"]["token"] = secrets.token_hex(12)
@@ -181,7 +181,7 @@ class Motore:
             msi.scheda().cambia(max(0, self.imp["msi"] or 0))
         self.vivo, self._salva_t, self.cadute, self.rifai = True, None, [], False
         self.cs2, self.peso = cs2.Cs2(self.imp["cs2"]["token"]), 0.0      # peso: 0 = scena, 1 = CS2
-        self.schermo.cs2, self.schermo.salva = self.cs2.per_schermo, self.salva
+        self.schermo.cs2 = self.cs2.per_schermo
         if nuovo:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)

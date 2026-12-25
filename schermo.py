@@ -6,6 +6,7 @@ Un messaggio USB senza riga iniziale completa o senza intestazioni blocca lo sch
 import atexit
 import base64
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -19,7 +20,6 @@ import uuid
 import winreg
 from pathlib import Path
 
-import numpy as np
 import hid                                               # qui in cima: alla chiusura di Python si libera dopo il filo di Schermo (vedi atexit)
 
 PRODOTTO, MARCHE = 0x1C76, (0x0B05, 0x1C75)              # la marca cambia con la versione del firmware, il prodotto no
@@ -28,8 +28,9 @@ CARTELLA = "/sdcard/pcMedia/"
 FABBRICA = [f"RYUO_IV_HW_Info_0{i}.mp4" for i in range(1, 6)]
 SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization")
 BASE = {"attivo": False, "sfondo": FABBRICA[0], "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
-        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "posti": None, "fuso": "Europe/Rome"}
+        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome"}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
+FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
 MASSIMO = 60_000_000                                     # byte per un file
 QUANTI = 12
 
@@ -41,9 +42,7 @@ def pulisci(s):
             if isinstance(m, dict) and MIO.fullmatch(str(m.get("file")))][:QUANTI]
     scritte = [x if x in SCRITTE else "" for x in (s["scritte"] if isinstance(s["scritte"], list) else BASE["scritte"])][:6]
     colore = lambda k: s[k].lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", str(s[k])) else BASE[k]
-    p = s["posti"]                                       # dove cadono le sei scritte: [x, y, larghezza, altezza] per ognuna
-    posti = p if isinstance(p, list) and len(p) == 6 and all(isinstance(q, list) and len(q) == 4 and all(isinstance(n, int) for n in q) for q in p) else None
-    return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "posti": posti, "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
+    return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
             "sfondo": s["sfondo"] if s["sfondo"] in FABBRICA or s["sfondo"] in [m["file"] for m in miei] else FABBRICA[0],
             "titoli": colore("titoli"), "valori": colore("valori"), "luce": max(5, min(100, int(s["luce"]))) if isinstance(s["luce"], (int, float)) else 85,
             "fuso": s["fuso"] if re.fullmatch(r"[A-Za-z_+\-0-9/]{1,40}", str(s["fuso"])) else BASE["fuso"]}
@@ -185,12 +184,15 @@ class Adb:
         if self._tanti(s, 4) != b"OKAY":
             raise OSError("adb: " + self._tanti(s, int(self._tanti(s, 4), 16)).decode("utf-8", "replace")[:100])
 
-    def _schermo(self):
+    def _schermo(self, prove=2):
         """Un collegamento già rivolto al dissipatore: nessun altro dispositivo Android viene mai toccato."""
         with self._apri() as s:
             self._chiedi(s, "host:devices-l")
             righe = self._tanti(s, int(self._tanti(s, 4), 16)).decode("utf-8", "replace").splitlines()
         v = [r.split()[0] for r in righe if " device " in r and re.search(r"\b(device|product):cm16\b", r)]
+        if not v and prove:                              # il servizio appena aperto ci mette un attimo a vederlo
+            time.sleep(1)
+            return self._schermo(prove - 1)
         if not v:
             raise OSError("schermo non visto da adb")
         s = self._apri()
@@ -216,16 +218,8 @@ class Adb:
             raise OSError("lo schermo non ha mandato l'immagine")
         return b[i:]
 
-    def pixel(self):
-        """La luminosità di ogni punto dello schermo, da 0 a 255."""
-        b = self.esegui("screencap")
-        w, h = struct.unpack("<II", b[:8])
-        if not (0 < w <= 4096 and 0 < h <= 4096) or len(b) - w * h * 4 not in (12, 16):
-            raise OSError("immagine dello schermo non riconosciuta")
-        return np.frombuffer(b, np.uint8, offset=len(b) - w * h * 4).reshape(h, w, 4)[:, :, :3].max(axis=2)
-
     def metti(self, nome, dati):
-        assert MIO.fullmatch(nome)
+        assert MIO.fullmatch(nome) or FILM.fullmatch(nome)
         with self._schermo() as s:
             s.settimeout(60)
             self._chiedi(s, "sync:")
@@ -240,11 +234,23 @@ class Adb:
                 raise OSError("copia: " + self._tanti(s, n).decode("utf-8", "replace")[:100])
 
     def togli(self, nome):
-        assert MIO.fullmatch(nome)
+        assert MIO.fullmatch(nome) or FILM.fullmatch(nome)
         self.esegui(f"rm -f {CARTELLA}{nome}")
 
     def ci_sono(self):
         return set(self.esegui(f"ls {CARTELLA}").decode("utf-8", "replace").split())
+
+    def grandezze(self):
+        """{nome: byte} delle animazioni di CS2 già sullo schermo."""
+        r = self.esegui(f"stat -c '%s %n' {CARTELLA}doku_cs2* 2>/dev/null").decode("utf-8", "replace")
+        return {n.rsplit("/", 1)[-1]: int(b) for b, n in re.findall(r"(?m)^(\d+) (\S+)", r)}
+
+    def dispositivi(self):
+        """Per il rapporto: cosa vede adb, senza numeri di serie."""
+        with self._apri() as s:
+            self._chiedi(s, "host:devices-l")
+            r = self._tanti(s, int(self._tanti(s, 4), 16)).decode("utf-8", "replace")
+        return "; ".join(" ".join(x.split()[1:4]) for x in r.splitlines() if x.strip()) or "nessuno"
 
     def ferma(self):
         """Solo se il servizio l'ho aperto io."""
@@ -257,16 +263,16 @@ class Adb:
 
 
 class Schermo:
-    def __init__(self, imp, adb, casa):
-        self.imp, self.adb, self.casa = imp, adb, casa
+    def __init__(self, imp, adb, casa, film):
+        self.imp, self.adb, self.casa, self.film = imp, adb, casa, film
+        self.pronti, self.quanti, self._copia = {}, 0, None      # animazioni di CS2 già sullo schermo
         self.trovato, self.collegato, self.errore, self.firmware = False, False, "", ""
         self.h, self.n, self.sens, self.vivo = None, 0, None, True
-        self._prove, self.errore_cs2 = 0, ""
+        self.errore_cs2 = ""
         self._fai, self._sveglia, self._carico = set(), threading.Event(), bytearray()
         self.lock = threading.Lock()
-        self.cs2, self.disegna, self.salva = lambda: None, None, lambda: None      # dati della partita, chi disegna (la finestra), chi salva
-        self._cs, self._dis = None, {"chiesto": None, "fatto": None, "file": "", "lavora": False, "quando": 0.0}
-        self._vecchi = []                                # disegni non più in uso, da togliere dal dissipatore
+        self.cs2 = lambda: None                          # chi dà i dati della partita
+        self._cs = None
         self.giro = threading.Thread(target=self._giro, daemon=True)
         self.giro.start()
         atexit.register(self.chiudi)                     # chiudere la libreria USB mentre il filo cerca fa cadere il programma
@@ -274,7 +280,7 @@ class Schermo:
     # ---- quello che chiede la finestra
     def imposta(self, dati):
         with self.lock:
-            nuovo = pulisci({**self.imp, **{k: v for k, v in dati.items() if k not in ("miei", "posti")}})
+            nuovo = pulisci({**self.imp, **{k: v for k, v in dati.items() if k != "miei"}})
             cambi = {k for k in nuovo if nuovo[k] != self.imp.get(k)}
             self.imp.update(nuovo)
             if "sfondo" in cambi:
@@ -343,13 +349,19 @@ class Schermo:
         return v
 
     def stato(self):
-        return {**{k: v for k, v in self.imp.items() if k not in ("fuso", "posti")}, "in_cs2": self._cs is not None, "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA}
+        return {**{k: v for k, v in self.imp.items() if k != "fuso"}, "in_cs2": self._cs is not None, "film": [len(self.pronti), self.quanti], "film_errore": self.errore_cs2, "trovato": self.trovato, "collegato": self.collegato, "fabbrica": FABBRICA}
 
     def righe(self):
         """Per il rapporto."""
+        try:
+            adb = self.adb.dispositivi() if self.trovato else "non provato"
+            sopra = ", ".join(f"{n} {b}" for n, b in self.adb.grandezze().items()) if self.trovato else ""
+        except Exception as e:
+            adb, sopra = f"{type(e).__name__}: {e}"[:120], ""
         return [f"  trovato: {'sì' if self.trovato else 'no'}, lo comanda DOKU: {'sì' if self.imp['attivo'] else 'no'}, collegato: {'sì' if self.collegato else 'no'}",
                 f"  firmware: {self.firmware or 'non letto'}, messaggi: {self.n}, ultimo errore: {self.errore or 'nessuno'}",
-                f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, posti delle scritte: {self.imp['posti'] or 'non misurati'}, errore: {self.errore_cs2 or 'nessuno'}"]
+                f"  adb: {adb}, sfondo: {self.imp['sfondo']}, sfondi tuoi: {len(self.imp['miei'])}",
+                f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}"]
 
     # ---- il filo che parla con lo schermo
     def _manda(self, risorsa, dati=None):
@@ -371,9 +383,8 @@ class Schermo:
         return {"id": "Customization", "sysinfoDisplay": [""] * 6 if pulito else i["scritte"],
                 "settings": {"titleColor": i["titoli"], "contentColor": i["valori"], "filter": {"value": None, "opacity": 100}, "badges": []}}
 
-    # ---- CS2: un disegno fisso (logo, mappa, punteggio) e sei scritte che cambiano dal vivo.
+    # ---- CS2: un'animazione per ogni momento della partita, e sei scritte che cambiano dal vivo.
     # Il nome dopo "Fan Speed " è testo libero. Il numero sotto avrebbe sempre "RPM": lo rendo trasparente.
-    # Cambiare disegno fa ripartire lo sfondo (un secondo e mezzo): succede solo quando cambiano punteggio, mappa o squadra.
     def _scritte_cs2(self, testi, colore):
         return {"id": "Customization", "sysinfoDisplay": [f"Fan Speed {t}" if t else "" for t in testi],
                 "settings": {"titleColor": colore, "contentColor": "#00000000", "filter": {"value": None, "opacity": 100}, "badges": []}}
@@ -383,94 +394,54 @@ class Schermo:
         t["waterBlockScreen"]["id"].update({**self._scritte_cs2(testi, colore), "media": [file]})
         return t
 
-    def _nuovo_disegno(self, cosa):
-        """Disegna e copia sullo schermo. Restituisce il nome del file: sempre nuovo, perché lo schermo ricorda i vecchi."""
-        b = base64.b64decode(str(self.disegna(cosa)).split(",")[-1])
-        if b[:3] != b"\xff\xd8\xff":
-            raise OSError("disegno non riuscito")
-        file = f"doku_{uuid.uuid4().hex[:8]}.jpg"
-        self.adb.metti(file, b)
-        return file
-
-    def _lavora(self, cosa):
-        """In un filo a parte: lo schermo non deve restare senza notizie mentre si disegna e si copia."""
-        d = self._dis
-        try:
-            file = self._nuovo_disegno(cosa)
-            if d["file"]:
-                self._vecchi.append(d["file"])
-            d["file"], d["fatto"] = file, cosa
-            for v in self._vecchi[:-1]:                  # l'ultimo potrebbe essere ancora sullo schermo
-                self.adb.togli(v)
-                self._vecchi.remove(v)
-        except Exception as e:                           # niente disegno: restano le scritte sullo sfondo di prima
-            self.errore_cs2 = f"{type(e).__name__}: {e}"[:120]
-        d["quando"], d["lavora"] = time.monotonic(), False
-
-    def _aspetta(self, s):
-        """Aspetta senza far cadere il collegamento."""
-        fine = time.monotonic() + s
-        while (resta := fine - time.monotonic()) > 0:
-            self._manda("all", self.sens.leggi())
-            self._ascolta()
-            time.sleep(min(0.9, resta))
-
-    def _misura(self):
-        """Una volta sola: accende le scritte una per una su sfondo nero e guarda dove cadono."""
-        nero = self._nuovo_disegno({"nero": True})
-        try:
-            posti, vuote = [], [""] * 6
-            self._manda("config", self._tutto_cs2(nero, vuote, "#ffffff"))
-            time.sleep(1.6)
-            self._aspetta(1.5)
-            base = self.adb.pixel().astype(np.int16)
-            for i in range(6):
-                self._manda("preset", self._scritte_cs2([("ARMATURA 1000" if j == i else "") for j in range(6)], "#ffffff"))
-                self._aspetta(0.6)
-                y, x = np.nonzero(self.adb.pixel().astype(np.int16) - base > 90)
-                if len(x) < 200:
-                    raise OSError(f"scritta {i + 1} non vista")
-                posti.append([int(x.min()), int(y.min()), int(x.max() - x.min()) + 1, int(y.max() - y.min()) + 1])
-            if len({(p[0] // 20, p[1] // 20) for p in posti}) < 6:
-                raise OSError("scritte sovrapposte")
-            self.imp["posti"] = posti
-            self.salva()
-        finally:
-            self._vecchi.append(nero)
+    def _copia_film(self):
+        """Una volta per collegamento, in un filo a parte: le animazioni devono essere sullo schermo prima della partita."""
+        while self.h and self.vivo and self.imp["cs2"]:
+            try:
+                sopra = self.adb.grandezze()
+                giusti = {}
+                for f in sorted(self.film.glob("*.mp4")):
+                    b = f.read_bytes()
+                    giusti[f.stem] = (f"doku_cs2{f.stem}_{hashlib.sha1(b).hexdigest()[:6]}.mp4", b)
+                self.quanti = len(giusti)
+                for n, (nome, b) in giusti.items():
+                    if sopra.get(nome) != len(b):
+                        self.adb.metti(nome, b)
+                        if self.adb.grandezze().get(nome) != len(b):
+                            raise OSError(f"{n} copiato male")
+                    self.pronti[n] = nome
+                for x in sopra:                          # versioni vecchie delle animazioni
+                    if FILM.fullmatch(x) and x not in [n for n, _ in giusti.values()]:
+                        self.adb.togli(x)
+                self.errore_cs2 = ""
+                break
+            except Exception as e:                       # dissipatore ancora in avvio, adb occupato: si riprova
+                self.errore_cs2 = f"{type(e).__name__}: {e}"[:120]
+                time.sleep(5)
+        self._copia = None
 
     def _giro_cs2(self):
         """Un giro in modalità CS2. Falso se non si è in partita."""
-        v = self.cs2() if self.imp["cs2"] and self.disegna else None
+        if self.imp["cs2"] and self._copia is None and (not self.quanti or len(self.pronti) < self.quanti):
+            self._copia = threading.Thread(target=self._copia_film, daemon=True)
+            self._copia.start()
+        v = self.cs2() if self.imp["cs2"] else None
         if v is None:
             if self._cs is not None:                     # partita finita: torna lo sfondo scelto
                 self._cs = None
                 self._fai.add("tutto")
             return False
-        cosa, testi, allarme = v
-        d, ora = self._dis, time.monotonic()
-        if self._cs is None:
-            d.update(fatto=None, quando=0.0)
-            self._cs = {"testi": None, "file": None}
-            if self.imp["posti"] is None and self._prove < 2:
-                self._prove += 1
-                try:
-                    self._misura()
-                except (OSError, ValueError, subprocess.SubprocessError) as e:
-                    self.errore_cs2 = f"misura: {e}"[:120]
-        cosa = {**cosa, "posti": self.imp["posti"]}
-        if cosa != d["fatto"] and not d["lavora"] and ora - d["quando"] > 5:
-            d["lavora"] = True
-            threading.Thread(target=self._lavora, args=(cosa,), daemon=True).start()
-        colore = "#ff5a66" if allarme else "#ffffff"
-        if d["lavora"] and self._cs["file"] is None:     # il primo disegno sta arrivando
-            return True
-        file = d["file"] if d["fatto"] else self._cs["file"] or self.imp["sfondo"]
-        if file != self._cs["file"]:
-            self._cs.update(file=file, testi=(testi, colore))
+        film, testi, colore = v
+        ora = time.monotonic()
+        file = self.pronti.get(film) or self.pronti.get("ct") or self.imp["sfondo"]
+        cs = self._cs = self._cs or {"file": None, "testi": None, "quando": 0.0}
+        # cambiare animazione costa un secondo e mezzo: non più di una volta ogni 4, ma la bomba non aspetta
+        if file != cs["file"] and (film == "bomba" or ora - cs["quando"] > 4):
+            cs.update(file=file, testi=(testi, colore), quando=ora)
             self._manda("config", self._tutto_cs2(file, testi, colore))
             time.sleep(1.6)
-        elif (testi, colore) != self._cs["testi"]:
-            self._cs["testi"] = (testi, colore)
+        elif (testi, colore) != cs["testi"]:
+            cs["testi"] = (testi, colore)
             self._manda("preset", self._scritte_cs2(testi, colore))
         return True
 
@@ -491,10 +462,10 @@ class Schermo:
                 self.errore = str(e)[:120]
 
     def _togli_orfani(self):
-        """Disegni di CS2 rimasti da una chiusura brusca."""
+        """Disegni di CS2 lasciati dalle versioni 13, 14 e 15."""
         try:
             for f in self.adb.ci_sono():
-                if MIO.fullmatch(f) and f.endswith(".jpg") and f not in [m["file"] for m in self.imp["miei"]] and f != self._dis["file"]:
+                if MIO.fullmatch(f) and f.endswith(".jpg") and f not in [m["file"] for m in self.imp["miei"]]:
                     self.adb.togli(f)
         except (OSError, subprocess.SubprocessError):
             pass
@@ -531,7 +502,7 @@ class Schermo:
                             self.h = _apri(percorso)
                             self._manda("conn")
                             time.sleep(0.4)
-                            self._fai, self._cs = {"tutto"}, None
+                            self._fai, self._cs, self.pronti = {"tutto"}, None, {}
                             self._togli_orfani()
                 elif not self.imp["attivo"]:
                     self._chiudi(True)

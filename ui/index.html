@@ -807,7 +807,8 @@ function mostraSchermo() {
   cursore($("scLuce"), s.luce); $("scLuceV").textContent = s.luce + "%";
   for (const [i, k] of [["scTit", "titoli"], ["scVal", "valori"]]) if (document.activeElement !== $(i)) $(i).value = s[k];
   $("scCs2").checked = s.cs2; $("scProva").textContent = S.cs2.finta ? "Ferma la partita finta" : "Prova con una partita finta"; $("scProva").disabled = !s.attivo || !s.cs2;
-  if (s.attivo && s.in_cs2) $("scP").textContent = "Mostra la partita: logo, mappa, punteggio e i tuoi dati dal vivo. Alla fine torna il tuo sfondo.";
+  if (s.attivo && s.in_cs2) $("scP").textContent = "Mostra la partita: l'animazione cambia con quello che succede. Alla fine torna il tuo sfondo.";
+  if (s.attivo && s.collegato && s.cs2 && (!s.film[1] || s.film[0] < s.film[1])) $("scP").textContent = s.film_errore ? `Non riesco a copiare le animazioni di CS2 sullo schermo (${s.film_errore}). Riprovo da solo; se resta così, manda il rapporto da Le tue luci.` : `Copio le animazioni di CS2 sullo schermo: ${s.film[0]} di ${s.film[1] || "?"}.`;
   if (!$("scPosti").children.length) $("scPosti").append(...s.scritte.map((_, i) => el("label", {}, `Scritta ${i + 1}`, el("select", {onchange: e => schermo({attivo: true, scritte: S.schermo.scritte.map((v, j) => j === i ? e.target.value : v)})}, ...Object.entries(SCRITTE).map(([k, t]) => el("option", {value: k, textContent: t}))))));
   [...$("scPosti").children].forEach((l, i) => { if (document.activeElement !== l.lastChild) l.lastChild.value = s.scritte[i]; });
   seCambia("sfondi", [s.miei, miniSc, carico], () => $("scSfondi").replaceChildren(
@@ -825,34 +826,6 @@ function sfondo(file, nome, testo, img) {
 }
 $("scCs2").onchange = e => schermo({cs2: e.target.checked});
 $("scProva").onclick = async () => { await api.cs2_finta(!S.cs2.finta); S = await api.stato(); mostra(); };
-/* Lo sfondo di CS2, chiesto da Python. o.posti = dove cadono le sei scritte: il punteggio va nello spazio libero più grande */
-function disegnaCs2(o) {
-  const c = el("canvas", {width: LARGO, height: ALTO}), g = c.getContext("2d");
-  g.fillStyle = "#000"; g.fillRect(0, 0, LARGO, ALTO);
-  if (o.nero) return c.toDataURL("image/jpeg", .9);
-  const [vivo, scuro] = {CT: ["#3f8cff", "#0a2a6e"], T: ["#ff9a2a", "#6e2a05"]}[o.squadra] || ["#ff2036", "#5a0612"], segno = new Path2D($("insegna").querySelector("path").getAttribute("d"));
-  const alone = (x, y, r, col) => { const a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, col); a.addColorStop(1, "#0000"); g.fillStyle = a; g.fillRect(0, 0, LARGO, ALTO); };
-  alone(0, ALTO, 1500, scuro); alone(LARGO, 0, 1300, "#5a0612");
-  const logo = (x, y, l, op, luce) => { g.save(); g.globalAlpha = op; g.translate(x - l / 2, y - l / 2); g.scale(l / 1000, l / 1000); g.fillStyle = "#ff2036"; if (luce) { g.shadowColor = "#ff1428"; g.shadowBlur = luce; g.fill(segno, "evenodd"); } g.fill(segno, "evenodd"); g.restore(); };
-  logo(LARGO * .5, ALTO * .5, 1700, .1);
-  for (let i = 0; i < 56; i++) for (const y of [16, ALTO - 16]) { g.globalAlpha = .25 + .75 * Math.abs(i / 27.5 - 1); g.fillStyle = i < 28 ? vivo : "#ff2036"; g.beginPath(); g.arc(20 + i * 40, y, 7, 0, 7); g.fill(); }
-  g.globalAlpha = 1;
-  const M = 44, P = (o.posti || []).map(([x, y, w, h]) => [Math.max(M, x - 36), Math.max(M, y - 28), Math.min(LARGO - M, x + w + 36), Math.min(ALTO - M, y + h + 28)]);
-  for (const [a, b, x, y] of P) { g.fillStyle = "#000a"; g.beginPath(); g.roundRect(a, b, x - a, y - b, 22); g.fill(); g.fillStyle = vivo; g.fillRect(a, b + 22, 6, y - b - 44); }
-  if (!P.length) return c.toDataURL("image/jpeg", .9);          // non so dove cadono le scritte: niente testo sotto
-  let L = [0, 0, 0, 0], meglio = 0; const X = [M, LARGO - M, ...P.flatMap(p => [p[0], p[2]])], Y = [M, ALTO - M, ...P.flatMap(p => [p[1], p[3]])];
-  for (const a of X) for (const x of X) for (const b of Y) for (const y of Y) { const w = x - a, h = y - b, v = Math.min(w, h * 3.2) * Math.min(h, w * 1.2); if (w > 0 && h > 0 && v > meglio && !P.some(p => p[0] < x && p[2] > a && p[1] < y && p[3] > b)) { meglio = v; L = [a, b, x, y]; } }
-  const w = L[2] - L[0], h = L[3] - L[1], largo = w > h * 1.6, font = getComputedStyle(document.body).fontFamily;
-  const lg = largo ? Math.min(h * .92, w * .34) : Math.min(w * .7, h * .46), cx = largo ? L[0] + lg + (w - lg) / 2 : (L[0] + L[2]) / 2, spazio = (largo ? w - lg : w) * .92, alto = largo ? h : h - lg;
-  logo(largo ? L[0] + lg / 2 : cx, largo ? (L[1] + L[3]) / 2 : L[1] + lg / 2, lg * .96, 1, lg * .06);
-  const scrivi = (t, y, px, col, peso = 700) => { g.font = `${peso} ${px}px ${font}`; const k = Math.min(1, spazio / g.measureText(t).width); g.font = `${peso} ${px * k}px ${font}`; g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, cx, y); };
-  const y0 = largo ? L[1] : L[1] + lg, un = Math.min(alto, spazio * .8);
-  scrivi(o.mappa.toUpperCase(), y0 + alto / 2 - un * .33, un * .17, "#fff");
-  g.font = `700 ${un * .5}px ${font}`; const pez = [[String(o.ct), "#3f8cff"], [" : ", "#ffffff80"], [String(o.t), "#ff9a2a"]], tot = pez.reduce((s, [t]) => s + g.measureText(t).width, 0), k = Math.min(1, spazio / tot);
-  g.font = `700 ${un * .5 * k}px ${font}`; g.textAlign = "left"; let x = cx - tot * k / 2; for (const [t, col] of pez) { g.fillStyle = col; g.fillText(t, x, y0 + alto / 2 + un * .03); x += g.measureText(t).width; }
-  scrivi(o.riscaldamento ? "Riscaldamento" : o.fine ? "Partita finita" : {CT: "Sei CT", T: "Sei T"}[o.squadra] || "Counter-Strike 2", y0 + alto / 2 + un * .38, un * .11, vivo, 600);
-  return c.toDataURL("image/jpeg", .9);
-}
 $("scSi").onclick = () => schermo({attivo: !S.schermo.attivo});
 $("scLuce").oninput = e => schermo({luce: +e.target.value});
 $("scTit").oninput = e => schermo({titoli: e.target.value}); $("scVal").oninput = e => schermo({valori: e.target.value});

@@ -3,8 +3,10 @@ import io
 import json
 import socket
 import struct
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 import schermo
 
@@ -38,6 +40,7 @@ class Usb:
         if r == "config":
             self.config = d["waterBlockScreen"]["id"]
             self.luce = d["waterBlockScreen"]["brightness"]
+            self.partito = time.monotonic()
         elif r == "preset":
             self.config = {**self.config, **d}
         elif r == "brightness":
@@ -58,6 +61,7 @@ class Usb:
 class AdbFinto:
     def __init__(self, usb, porta=0):
         self.usb, self.file, self.comandi = usb, {"altro.png": b"x"}, []
+        self.video = {}
         self.posti = [(120 + i % 3 * 700, 200 + i // 3 * 420) for i in range(6)]       # quelli veri non li so
         self.s = socket.create_server(("127.0.0.1", porta))
         self.porta = self.s.getsockname()[1]
@@ -75,6 +79,8 @@ class AdbFinto:
         f = self.file.get(u.config["media"][0]) if viva else None
         if f and f[:2] == b"\xff\xd8":
             im = Image.open(io.BytesIO(f)).convert("RGB")
+        elif f and f[4:8] == b"ftyp":
+            im = self._fotogramma(u.config["media"][0], f, time.monotonic() - u.partito)
         d, grande, piccolo = ImageDraw.Draw(im), ImageFont.truetype("bahnschrift.ttf", 130), ImageFont.truetype("bahnschrift.ttf", 60)
         if viva:
             for i, x in enumerate(u.config["sysinfoDisplay"]):
@@ -87,6 +93,19 @@ class AdbFinto:
         else:
             d.text((800, 480), "STANDBY", "#666", grande)
         return im
+
+    def _fotogramma(self, nome, dati, t):
+        import cv2
+        from PIL import Image
+        if nome not in self.video:
+            p = Path(tempfile.mkdtemp()) / "v.mp4"
+            p.write_bytes(dati)
+            self.video[nome] = cv2.VideoCapture(str(p))
+        v = self.video[nome]
+        n = max(1, int(v.get(cv2.CAP_PROP_FRAME_COUNT)))
+        v.set(cv2.CAP_PROP_POS_FRAMES, int(t * 30) % n)
+        ok, x = v.read()
+        return Image.fromarray(x[:, :, ::-1]).resize((2240, 1080)) if ok else Image.new("RGB", (2240, 1080))
 
     def png(self):
         b, im = io.BytesIO(), self.immagine()
@@ -111,9 +130,8 @@ class AdbFinto:
                     elif c == "exec:screencap -p" and qui:
                         s.sendall(b"OKAY" + self.png())
                         return
-                    elif c == "exec:screencap" and qui:
-                        im = self.immagine().convert("RGBA")
-                        s.sendall(b"OKAY" + struct.pack("<IIII", *im.size, 1, 0) + im.tobytes())
+                    elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_cs2*") and qui:
+                        s.sendall(b"OKAY" + "".join(f"{len(b)} /sdcard/pcMedia/{n}\n" for n, b in list(self.file.items()) if n.startswith("doku_cs2")).encode())
                         return
                     elif c == "exec:ls /sdcard/pcMedia/" and qui:
                         s.sendall(b"OKAY" + "\n".join(self.file).encode())
