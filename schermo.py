@@ -37,7 +37,7 @@ QUANTI = 12
 def pulisci(s):
     """Impostazioni valide qualunque cosa arrivi."""
     s = {**BASE, **(s if isinstance(s, dict) else {})}
-    miei = [{"file": m["file"], "nome": str(m.get("nome") or "Il tuo sfondo")[:40]} for m in (s["miei"] or [])
+    miei = [{"file": m["file"], "nome": str(m.get("nome") or "Il tuo sfondo")[:40], "pulito": bool(m.get("pulito"))} for m in (s["miei"] or [])
             if isinstance(m, dict) and MIO.fullmatch(str(m.get("file")))][:QUANTI]
     scritte = [x if x in SCRITTE else "" for x in (s["scritte"] if isinstance(s["scritte"], list) else BASE["scritte"])][:6]
     colore = lambda k: s[k].lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", str(s[k])) else BASE[k]
@@ -301,8 +301,8 @@ class Schermo:
             return False
         return True
 
-    def aggiungi(self, nome, tipo, mini):
-        """Mette sullo schermo il file appena caricato. Restituisce "" o cosa non è andato."""
+    def aggiungi(self, nome, tipo, mini, pulito=False):
+        """pulito = si vede senza le sei scritte sopra. Mette sullo schermo il file appena caricato. Restituisce "" o cosa non è andato."""
         dati, self._carico = bytes(self._carico), bytearray()
         if not (dati[:3] == b"\xff\xd8\xff" if tipo == "jpg" else tipo == "mp4" and dati[4:8] == b"ftyp"):
             return "Il file non si è convertito bene. Provane un altro."
@@ -318,7 +318,7 @@ class Schermo:
             self.errore = str(e)[:120]
             return "Non riesco a copiare il file sullo schermo. Controlla che il cavo USB del dissipatore sia collegato e riprova."
         with self.lock:
-            self.imp["miei"].append({"file": file, "nome": str(nome)[:40] or "Il tuo sfondo"})
+            self.imp["miei"].append({"file": file, "nome": str(nome)[:40] or "Il tuo sfondo", "pulito": bool(pulito)})
         self.imposta({"sfondo": file, "attivo": True})
         return ""
 
@@ -367,7 +367,8 @@ class Schermo:
 
     def _scritte(self):
         i = self.imp
-        return {"id": "Customization", "sysinfoDisplay": i["scritte"],
+        pulito = any(m["file"] == i["sfondo"] and m.get("pulito") for m in i["miei"])
+        return {"id": "Customization", "sysinfoDisplay": [""] * 6 if pulito else i["scritte"],
                 "settings": {"titleColor": i["titoli"], "contentColor": i["valori"], "filter": {"value": None, "opacity": 100}, "badges": []}}
 
     # ---- CS2: un disegno fisso (logo, mappa, punteggio) e sei scritte che cambiano dal vivo.

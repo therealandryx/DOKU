@@ -39,7 +39,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "guida": False, "msi": None, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
+        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "guida": False, "msi": None, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "scia", "supercar", "centro", "scintille",

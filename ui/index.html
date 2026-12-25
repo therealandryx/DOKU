@@ -76,6 +76,7 @@ dialog.vetro p,dialog.vetro small{color:#c3d1ce}
 .azioni{display:flex;gap:8px;margin-left:auto}
 dialog{margin:auto;width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;border:1px solid var(--bordo);border-radius:14px;background:var(--piano);color:var(--testo)}
 dialog::backdrop{background:#060a0a8c}
+#premio{text-align:center}#premio .scelta{justify-content:center}#pmE{font-size:72px;line-height:1.2}
 dialog h2{font-size:22px;margin-bottom:6px}
 dialog p{color:var(--tenue);font-size:15px;line-height:1.45}
 #noElenco h3,#paElenco h3{font-size:17px;margin:18px 0 8px}
@@ -259,6 +260,12 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
   <p>DOKU si chiude, si aggiorna e si riapre da solo in pochi secondi. Con Più tardi si aggiorna quando lo chiudi.</p>
   <div id="paElenco"></div>
   <div class="scelta"><button class="sec" id="paNo">Più tardi</button><button class="primo" id="paSi">Aggiorna ora</button></div>
+</dialog>
+<dialog id="premio" aria-labelledby="pmT">
+  <div id="pmE" aria-hidden="true">🎁</div>
+  <h2 id="pmT">Hai vinto 50 € di skin su Upgrader.pro!</h2>
+  <p id="pmP">Buon Natale Ale! Apri il link per riscattarle.</p>
+  <div class="scelta"><button class="sec" id="pmNo">Chiudi</button><button class="primo" id="pmSi">Apri link</button></div>
 </dialog>
 <dialog id="nov" aria-labelledby="noT">
   <h2 id="noT">Novità di DOKU</h2>
@@ -757,6 +764,36 @@ $("muSi").onclick = () => musica({attiva: !(S.musica.attiva && S.acceso)});
 $("muUscita").onchange = e => musica({uscita: e.target.value});
 $("muReset").onclick = () => { musica({effetto: "barre", bassi: 1, medi: 1, alti: 1, sensibilita: 1, morbidezza: .35, fondo: .12, colori: [[255, 10, 30], [122, 0, 255], [0, 200, 255]]}); toast("Valori di partenza rimessi"); };
 
+/* ---- Ringrazia il creatore ---- */
+const MEME = "Ringrazia il creatore", [creatore, scimmia] = ["creatore.webp", "scimmia.webp"].map(s => el("img", {src: s}));
+const memePronto = Promise.all([creatore.decode(), scimmia.decode()]).then(() => true, () => false);      // senza le foto il riquadro non compare
+let miniMeme = "";
+function memeMini() { if (!miniMeme) { const [c, g] = tela(336, 162); copertina(g, 336, 162); miniMeme = c.toDataURL("image/jpeg", .85); } return miniMeme; }
+/* Le anteprime non svelano la sorpresa */
+function copertina(g, W, H) { g.fillStyle = "#4a1580"; g.fillRect(0, 0, W, H); g.font = `${H * .7}px "Segoe UI Emoji"`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText("🙏", W / 2, H * .54); }
+function disegnaMeme(g, W, H, t) {
+  const cx = W / 2, cy = H * .46, R = Math.hypot(W, H);
+  g.fillStyle = "#ff9d00"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#ffc93a"; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + t * .12; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a, a + Math.PI / 16); g.fill(); }
+  const s = g.createRadialGradient(cx, cy, 0, cx, cy, H * .75); s.addColorStop(0, "#fffbe0"); s.addColorStop(.45, "#fff0a0cc"); s.addColorStop(1, "#fff0a000"); g.fillStyle = s; g.fillRect(0, 0, W, H);
+  const hc = H * .86, lc = hc * creatore.naturalWidth / creatore.naturalHeight; g.drawImage(creatore, cx - lc * .56, H - hc, lc, hc);
+  const hs = Math.min(H * .46, W * .2), ls = hs * scimmia.naturalWidth / scimmia.naturalHeight, n = W > H * 2.6 ? 3 : W > H * 1.25 ? 2 : 1;
+  for (let i = n - 1; i >= 0; i--) for (const v of [-1, 1]) {          // si inchinano verso di lui, a turno
+    const giu = .5 - .5 * Math.cos(t * 2.2 + i * .9), k = 1 - i * .12, x = cx + v * (lc * .5 + ls * (.35 + i * .72));
+    g.save(); g.translate(x, H * .93 - i * H * .02); g.rotate(-v * giu * .38); g.scale(v < 0 ? k : -k, k * (1 - giu * .08)); g.drawImage(scimmia, -ls / 2, -hs, ls, hs); g.restore();
+  }
+  g.textAlign = "center"; g.lineJoin = "round"; g.strokeStyle = "#000"; g.fillStyle = "#fff";
+  for (const [riga, y, base] of [["RINGRAZIA IL CREATORE", H * .03, "top"], ["LODA IL SOLE, PUTTANA", H * .97, "bottom"]]) {
+    g.font = "100px Impact,'Arial Black',sans-serif"; const px = Math.min(H * .15, 100 * W * .92 / g.measureText(riga).width); g.font = `${px}px Impact,'Arial Black',sans-serif`;
+    g.textBaseline = base; g.lineWidth = px * .16; g.strokeText(riga, cx, y); g.fillText(riga, cx, y);
+  }
+}
+async function memeSuSchermo() {
+  const c = S.schermo.miei.find(m => m.nome === MEME); if (c) { schermo({attivo: true, sfondo: c.file}); toast("Sfondo messo sullo schermo"); return; }
+  await memePronto;
+  caricaSfondo(async () => [await registra((g, t, c) => disegnaMeme(g, c.width, c.height, t), Math.PI * 2 / 2.2 * 2), "mp4", memeMini()], MEME, true);
+}
+
 /* ---- Schermo del dissipatore (ROG RYUO IV) ---- */
 const LARGO = 2240, ALTO = 1080, SCRITTE = {"": "Niente", "Date&Time": "Data e ora", "CPU Usage": "Uso processore", "GPU Temperature": "Temperatura video", "GPU Load": "Uso scheda video", "GPU Speed": "Velocità scheda video", "GPU Power": "Consumo scheda video", "Memory Utilization": "Memoria usata"};
 let miniSc = {}, carico = "";
@@ -775,6 +812,7 @@ function mostraSchermo() {
   [...$("scPosti").children].forEach((l, i) => { if (document.activeElement !== l.lastChild) l.lastChild.value = s.scritte[i]; });
   seCambia("sfondi", [s.miei, miniSc, carico], () => $("scSfondi").replaceChildren(
     el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: () => $("scFile").click()}, el("div", {className: "mini", textContent: carico ? "…" : "+"}), el("strong", {textContent: carico || "Aggiungi il tuo"}), el("small", {textContent: carico ? "Lascia aperta questa pagina" : "Foto, GIF o video"}))),
+    ...(!creatore.naturalWidth || s.miei.some(m => m.nome === MEME) ? [] : [el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: memeSuSchermo}, el("div", {className: "mini", style: `background-image:url(${memeMini()})`}), el("strong", {textContent: MEME}), el("small", {textContent: "Loda il sole"})))]),
     ...s.miei.map(m => sfondo(m.file, m.nome, "Tuo", miniSc[m.file])), ...s.fabbrica.map((f, i) => sfondo(f, `ASUS ${i + 1}`, "Video già nello schermo"))));
   $("scSfondi").querySelectorAll("[data-k]").forEach(t => t.firstChild.setAttribute("aria-pressed", s.attivo && t.dataset.k === s.sfondo));
 }
@@ -866,17 +904,18 @@ async function prepara(f) {
   } finally { URL.revokeObjectURL(url); }
   return [blob, tipo, pic.toDataURL("image/jpeg", .8)];
 }
-$("scFile").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f || carico) return;
+$("scFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) caricaSfondo(() => prepara(f), f.name.replace(/\.[^.]+$/, "")); };
+async function caricaSfondo(fai, nome, pulito = false) {
+  if (carico) return;
   let errore = ""; carico = "Preparo il file…"; mostra();
   try {
-    const [blob, tipo, pic] = await prepara(f), b = new Uint8Array(await blob.arrayBuffer()), PASSO = 393216;
+    const [blob, tipo, pic] = await fai(), b = new Uint8Array(await blob.arrayBuffer()), PASSO = 393216;
     carico = "Lo copio sullo schermo…"; mostra();
     for (let i = 0; i < b.length; i += PASSO) { let t = ""; const p = b.subarray(i, i + PASSO); for (let j = 0; j < p.length; j += 8192) t += String.fromCharCode(...p.subarray(j, j + 8192)); if (!await api.schermo_carica(btoa(t), i === 0)) { errore = "Il file è troppo grande. Provane uno più corto."; break; } }
-    errore = errore || await api.schermo_aggiungi(f.name.replace(/\.[^.]+$/, ""), tipo, pic);
+    errore = errore || await api.schermo_aggiungi(nome, tipo, pic, pulito);
   } catch { errore = "Non riesco a leggere questo file. Prova con JPG, PNG, GIF o MP4."; }
   miniSc = await api.schermo_mini(); carico = ""; S = await api.stato(); mostra(); toast(errore || "Sfondo messo sullo schermo");
-};
+}
 
 /* ---- Liquid Glass: una mappa di spostamento piega quello che c'è dietro, solo vicino al bordo ---- */
 function vetro(e, raggio, bordo, forza, sfoca) {
@@ -992,6 +1031,17 @@ async function novita(tutte) {
   $("noV").textContent = (await api.versione()).questa ? `Ora hai la versione ${(await api.versione()).questa}.` : "Versione di prova.";
   $("nov").showModal(); $("nov").scrollTop = 0;
 }
+/* Lo scherzo di Natale, una volta sola e prima delle novità */
+async function premio() {
+  if (!await api.premio()) return novita(false);
+  $("premio").onclose = () => { api.premio(true); novita(false); };
+  $("premio").showModal(); $("pmSi").focus({preventScroll: true});
+}
+$("pmNo").onclick = () => $("premio").close();
+$("pmSi").onclick = () => {
+  api.premio_apri(); api.premio(true); $("pmSi").hidden = true; $("pmE").textContent = "🎅";
+  $("pmT").textContent = "Ci sei cascato! Buon Natale Ale"; $("pmP").textContent = "Le skin non ci sono, la canzone sì.";
+};
 $("noOk").onclick = () => $("nov").close(); $("nov").onclose = () => { api.novita_viste(); if (novita.poi) { novita.poi(); novita.poi = null; } }; $("noApri").onclick = () => novita(true);
 async function popup(n) {                      // una volta per ogni versione, mai sopra un'altra finestra o l'animazione d'apertura
   if (popup.vista === n || document.querySelector("dialog[open]") || document.body.matches(".attesa,.volo")) return;
@@ -1121,7 +1171,7 @@ async function parti() {
   api = window.pywebview.api;
   S = await api.stato(); tinta(); costruisci(); costruisciMusica(); vetri(); mostra(); requestAnimationFrame(giro); gioco();
   const daFare = await api.guida_da_fare(); if (daFare) novita.poi = () => guida(daFare);
-  if (S.entrata && !calmo.matches) { entrata.poi = () => novita(false); entrata(); } else { document.body.classList.remove("attesa"); novita(false); }
+  if (S.entrata && !calmo.matches) { entrata.poi = premio; entrata(); } else { document.body.classList.remove("attesa"); premio(); }
   effettiCs(await api.cs2_effetti()); effettiMusica(); api.schermo_mini().then(m => { miniSc = m; mostra(); }); guardaSchermo();
   versione(); setInterval(versione, 15000);
   setInterval(async () => { if (document.hidden || inAttesa()) return; const n = await api.stato(); if (!inAttesa()) { S = n; mostra(); } }, 1000);

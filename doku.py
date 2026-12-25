@@ -85,6 +85,16 @@ class Api:
             self._m.salva()
         return voci if tutte else voci[:max(0, len(voci) - viste)]
 
+    def premio(self, fatto=False):
+        """Lo scherzo di Natale: una volta sola. Restituisce se va ancora mostrato."""
+        if fatto:
+            self._m.imp["premio"] = True
+            self._m.salva()
+        return not self._m.imp["premio"]
+
+    def premio_apri(self):
+        webbrowser.open("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
     def novita_viste(self):
         self._m.imp["novita"] = len(self.novita(True))
         self._m.salva()
@@ -207,8 +217,8 @@ class Api:
     def schermo_carica(self, pezzo, primo):
         return self._m.schermo.carica(pezzo, primo)
 
-    def schermo_aggiungi(self, nome, tipo, mini):
-        errore = self._m.schermo.aggiungi(nome, tipo, mini)
+    def schermo_aggiungi(self, nome, tipo, mini, pulito=False):
+        errore = self._m.schermo.aggiungi(nome, tipo, mini, pulito)
         self._m.salva()
         return errore
 

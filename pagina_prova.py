@@ -81,6 +81,9 @@ class Pagina(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def do_GET(self):
+        if self.path in ("/creatore.webp", "/scimmia.webp"):
+            f = motore.QUI / "ui" / self.path[1:]
+            return self._manda(f.read_bytes() if f.is_file() else b"", "image/webp")
         html = (motore.QUI / "ui" / "index.html").read_text("utf-8").replace("<head>", "<head>" + PONTE, 1)
         self._manda(html.encode(), "text/html; charset=utf-8")
 
