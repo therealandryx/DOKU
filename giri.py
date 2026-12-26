@@ -9,6 +9,7 @@ import permesso
 FILE = permesso.CASA / "Giri" / "giri.txt"
 POMPA, VENTOLE = "Fan Speed Pompa", "Fan Speed Ventole"      # sullo schermo si legge quello che viene dopo "Fan Speed "
 VOCI = {POMPA: "pompa", VENTOLE: "ventole"}
+TIENI = 20                                               # secondi: per quanto vale l'ultimo numero letto, se le letture dopo non riescono
 AUTO = {"pompa": (6, 5), "ventole": (1,)}                # le prese AIO_PUMP e CPU_FAN sulle ASUS con questi chip
 
 
@@ -28,7 +29,8 @@ def interpreta(t):
 class Giri:
     def __init__(self):
         self.pronto, self.errore, self._v, self._quando = permesso.giri_pronto(), "", None, 0.0
-        self._via = time.monotonic()
+        self._via, self.saltate, self._ultima = time.monotonic(), 0, 0.0      # letture non riuscite, per il rapporto
+        self.perche = ""
         if self.pronto:
             threading.Thread(target=permesso.giri_avvia, daemon=True).start()
 
@@ -43,15 +45,20 @@ class Giri:
         if not self.pronto:
             return None
         try:
-            if time.time() - os.stat(FILE).st_mtime < 6:
+            quando = os.stat(FILE).st_mtime
+            if time.time() - quando < 6:
                 v, e = interpreta(FILE.read_text("utf-8"))
-                if v or e != "lettura rovinata":         # rovinata = la sta scrivendo adesso: vale quella di prima
-                    self._v, self.errore, self._quando = v, e, time.monotonic()
+                if v:
+                    self._v, self.errore, self._quando = v, "", time.monotonic()
+                elif e != "lettura rovinata":            # un altro programma stava leggendo la scheda madre: il numero di prima vale ancora un po'
+                    if quando != self._ultima:
+                        self._ultima, self.saltate, self.perche = quando, self.saltate + 1, e
+                    self.errore = e
             else:
                 self.errore = "lettore fermo"
         except OSError:
             self.errore = "lettore non partito"
-        if time.monotonic() - self._quando > 6:
+        if time.monotonic() - self._quando > TIENI:
             self._v = None
         return self._v
 

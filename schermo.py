@@ -254,9 +254,9 @@ class Adb:
     def ci_sono(self):
         return set(self.esegui(f"ls {CARTELLA}").decode("utf-8", "replace").split())
 
-    def grandezze(self):
-        """{nome: byte} delle animazioni di CS2 già sullo schermo."""
-        r = self.esegui(f"stat -c '%s %n' {CARTELLA}doku_cs2* 2>/dev/null").decode("utf-8", "replace")
+    def grandezze(self, cosa="cs2"):
+        """{nome: byte} delle animazioni di CS2, o degli sfondi al neon, già sullo schermo."""
+        r = self.esegui(f"stat -c '%s %n' {CARTELLA}doku_{cosa}* 2>/dev/null").decode("utf-8", "replace")
         return {n.rsplit("/", 1)[-1]: int(b) for b, n in re.findall(r"(?m)^(\d+) (\S+)", r)}
 
     def pronto(self, nome, quanto, attesa=2.5):
@@ -426,7 +426,7 @@ class Schermo:
         except (OSError, ValueError):
             self._neon = {}
         self._neon_ora, self._neon_su, self._neon_filo = "", set(), None                  # quello in vista, quelli già sul dissipatore, la copia in corso
-        self._neon_vuole = ("", 0.0)
+        self._neon_uno = threading.Lock()                # una copia alla volta
         self._ripeti, self._ricomincia, self._sentito, self.risposte = [], False, 0.0, 0    # quando rimandare lo sfondo; le risposte dello schermo
         self._ultimo, self.errore_sfondo = ("", 0.0), ""                                  # (video mandato allo schermo, quando)
         self.misure = ""                                 # del controllo sull'ultimo messaggio, per capire cosa non va
@@ -647,35 +647,66 @@ class Schermo:
         self._sveglia.set()
         return True
 
-    def _neon_copia(self, k, file):
+    def scena_cambiata(self):
+        """Da chiamare quando cambia scena: se no il filo se ne accorge fino a un secondo dopo."""
+        self._sveglia.set()
+
+    def _neon_metti(self, k, file):
+        """Lo sfondo sul dissipatore, se non c'è già intero: una copia interrotta a metà pesa meno."""
         nome = f"doku_neon{k}.mp4"
-        try:
-            if nome not in self._neon_su:                 # anche se c'è già: l'ultima copia può essersi interrotta a metà
+        with self._neon_uno:
+            if nome not in self._neon_su:
                 b = file.read_bytes()
-                self.adb.metti(nome, b)
-                self._con_calma(nome, len(b))
-            self._neon_su.add(nome)
-            self._neon_ora = nome
+                if self.adb.grandezze("neon").get(nome) != len(b):
+                    self.adb.metti(nome, b)
+                    self._con_calma(nome, len(b))
+                self._neon_su.add(nome)
+        return nome
+
+    def _neon_prima(self, h):
+        """Porta sul dissipatore gli sfondi delle scene pronte prima che servano, uno alla volta e quando non c'è altro da fare."""
+        manca = list(self._neon)
+        while manca and self.vivo and self.h is h:
+            time.sleep(1.5)
+            if self._visita or self._cs is not None or self._copia or self._neon_filo or not self._neon_ora or self.imp["sfondo"] != NEON:
+                continue
+            k = manca.pop(0)
+            try:
+                if f := self._neon_file(k):
+                    self._neon_metti(k, f)
+            except (OSError, subprocess.SubprocessError):      # si copierà quando serve
+                time.sleep(5)
+
+    def _neon_copia(self, k, file):
+        try:
+            self._neon_ora = self._neon_metti(k, file)
             if self.imp["sfondo"] == NEON:
                 self._fai.add("tutto")
+            self._sveglia.set()
         except (OSError, subprocess.SubprocessError) as e:
             self.errore = self.errore_sfondo = str(e)[:120]
             time.sleep(4)
         self._neon_filo = None
 
     def _giro_neon(self):
-        """Quando la scena resta ferma per un secondo e mezzo, lo sfondo prende i suoi colori."""
+        """Lo sfondo prende i colori della scena: subito, ma tra un video e l'altro passano almeno tre secondi, come prima: allo schermo
+        cambiare ne costa quasi due. Vero se manca poco: chi chiama torna presto."""
         s = self.scena() if self.imp["sfondo"] == NEON else None
         if not s:
-            return
+            return False
         k, ora = self.chiave(s), time.monotonic()
-        if k != self._neon_vuole[0]:
-            self._neon_vuole = (k, ora)
         nome, file = f"doku_neon{k}.mp4", self._neon_file(k)
-        if nome == self._neon_ora or not file or self._neon_filo or self._neon_ora and ora - self._neon_vuole[1] < 1.5:
-            return
+        if nome == self._neon_ora or not file or self._neon_filo or self._visita or self._cs is not None:
+            return False
+        if self._neon_ora and ora - self._ultimo[1] < 3:
+            return True
+        if nome in self._neon_su:                        # è già sul dissipatore
+            self._neon_ora = nome
+            self._fai.add("tutto")
+            return False
         self._neon_filo = threading.Thread(target=self._neon_copia, args=(k, file), daemon=True)
         self._neon_filo.start()
+        return False
 
     def _sfondo(self):
         return (self._neon_ora or FABBRICA[0]) if self.imp["sfondo"] == NEON else self.imp["sfondo"]
@@ -712,7 +743,7 @@ class Schermo:
                 f"  ultimo sfondo mandato: {self._ultimo[0] or 'nessuno'}, {time.monotonic() - self._ultimo[1]:.0f} s fa, errore: {self.errore_sfondo or 'nessuno'}, si muove: {muove}",
                 f"  risposte dello schermo: {self.risposte}, l'ultima {time.monotonic() - self._sentito:.0f} s fa",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
-                f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}",
+                f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}, letture saltate: {self.giri.saltate} {self.giri.perche}",
                 f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}",
                 "  dal diario dello schermo:", *(f"    {r}" for r in diario)]
 
@@ -851,7 +882,7 @@ class Schermo:
                 pass
 
     def _giro(self):
-        cerca, dati = 0.0, 0.0
+        cerca, dati, presto = 0.0, 0.0, False
         while self.vivo:
             try:
                 ora = time.monotonic()
@@ -874,12 +905,13 @@ class Schermo:
                             self._neon_ora, self._neon_su = "", set()
                             self._ripeti = []
                             threading.Thread(target=self._appena_acceso, daemon=True).start()
+                            threading.Thread(target=self._neon_prima, args=(self.h,), daemon=True).start()
                             self._togli_orfani()
                 elif not self.imp["attivo"]:
                     self._chiudi(True)
                 if self.h:
                     rpm = self.giri.leggi(self.imp)
-                    self._giro_neon()
+                    presto = self._giro_neon()
                     if rpm.keys() != self._rpm.keys():
                         self._fai.add("scritte")
                     self._rpm = rpm
@@ -918,7 +950,7 @@ class Schermo:
                 self._chiudi(False)
             # al massimo 5 giri al secondo: lo schermo risponde a circa 8 messaggi al secondo
             time.sleep(0.2)
-            self._sveglia.wait(0.2 if self._cs is not None or self._visita else 0.8 if self.h else 1)
+            self._sveglia.wait(0.2 if self._cs is not None or self._visita or presto else 0.8 if self.h else 1)
             self._sveglia.clear()
             if self.h is None and self.imp["attivo"] and self.trovato and not self.errore:
                 cerca = 0.0

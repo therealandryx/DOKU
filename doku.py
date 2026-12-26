@@ -300,6 +300,7 @@ class Api:
             m.imp["musica"].update(musica.pulisci({**m.imp["musica"], **dati}))      # sempre lo stesso dizionario: lo legge chi ascolta
             if dati.get("attiva"):
                 m.imp["acceso"] = True
+        m.schermo.scena_cambiata()
         m.salva()
 
     def musica_vivo(self):

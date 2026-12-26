@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 import effetti
+import musica
 
 QUI = Path(__file__).resolve().parent
 LUCE = QUI / "ui" / "neon.mp4"
@@ -57,6 +58,12 @@ def scene():
     for nome, fx, col, resto in re.findall(r'sc\("([^"]+)", "[^"]*", "(\w+)", "([0-9a-f ]+)"([^)]*)\)', t):
         n = [float(x) for x in resto.split(",") if x.strip()] + [1, 1]
         yield nome, fx, [[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in col.split()], n[0], n[1] if len(n) > 3 else 1
+
+
+def tutte():
+    """Le scene, più quella della modalità Musica coi colori di partenza."""
+    m = musica.per_schermo(musica.BASE)
+    return [*scene(), ("Musica", m["effetto"], m["colori"], m["velocita"], 1)]
 
 
 def campo(fx, col, v, t, n=240):
@@ -106,19 +113,19 @@ if __name__ == "__main__":
         q, fogli = cv2.VideoCapture(str(LUCE)), []
         q.set(cv2.CAP_PROP_POS_FRAMES, 150)
         f = q.read()[1]
-        for nome, fx, col, v, lum in scene():
+        for nome, fx, col, v, lum in tutte():
             fogli.append(cv2.resize(colora(f, campo(fx, col, v, 5)), (480, 232), interpolation=cv2.INTER_AREA))
         fogli += [np.zeros_like(fogli[0])] * (-len(fogli) % 4)
         cv2.imwrite(sys.argv[2], np.vstack([np.hstack(fogli[i:i + 4]) for i in range(0, len(fogli), 4)])[:, :, ::-1])
     elif sys.argv[1:2] == ["elenco"]:
         fatti = {}
-        for nome, fx, col, v, _ in scene():
+        for nome, fx, col, v, _ in tutte():
             fatti.setdefault(chiave(fx, col, v), f"{nome_file(nome)}.mp4")
         (QUI / "film" / "neon" / "scene.json").write_text(json.dumps(fatti, indent=1), "utf-8")
     else:
         with ProcessPoolExecutor(4) as e:
             fatti = {}
-            for k, file, peso in e.map(fai, scene()):
+            for k, file, peso in e.map(fai, tutte()):
                 fatti.setdefault(k, file)
                 print(file, peso, flush=True)
         (QUI / "film" / "neon" / "scene.json").write_text(json.dumps(fatti, indent=1), "utf-8")

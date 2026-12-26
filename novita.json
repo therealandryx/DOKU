@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Il dissipatore cambia più in fretta",
+    "voci": [
+      "Quando cambi scena, lo schermo del dissipatore la segue in circa due secondi. Dopo l'accensione serve circa mezzo minuto per preparare gli sfondi.",
+      "Con la modalità Musica accesa, lo sfondo DOKU al neon prende i colori della musica.",
+      "I giri della pompa e delle ventole non spariscono più per qualche secondo quando una lettura non riesce."
+    ]
+  },
+  {
     "titolo": "Collegamenti più affidabili",
     "voci": [
       "DOKU si collega a internet anche se a Windows manca un certificato."

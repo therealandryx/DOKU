@@ -195,8 +195,8 @@ class AdbFinto:
                         s.sendall(b"OKAY")
                         self._programmino(s)
                         return
-                    elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_cs2*") and qui:
-                        s.sendall(b"OKAY" + "".join(f"{len(b)} /sdcard/pcMedia/{n}\n" for n, b in list(self.file.items()) if n.startswith("doku_cs2")).encode())
+                    elif c.startswith(("exec:stat -c '%s %n' /sdcard/pcMedia/doku_cs2*", "exec:stat -c '%s %n' /sdcard/pcMedia/doku_neon*")) and qui:
+                        s.sendall(b"OKAY" + "".join(f"{len(b)} /sdcard/pcMedia/{n}\n" for n, b in list(self.file.items()) if n.startswith(c.split("/pcMedia/")[1].split("*")[0])).encode())
                         return
                     elif c.startswith("exec:stat -c '%s %n' /sdcard/pcMedia/doku_") and qui:
                         n = c.split("/pcMedia/")[1].split()[0]

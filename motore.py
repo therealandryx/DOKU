@@ -217,7 +217,7 @@ class Motore:
         self.gta = gta6.Gta6(self.imp["gta"])
         self.gioco = "cs2"                               # quale dei due comanda, o ha comandato per ultimo
         self.schermo.cs2 = lambda: self.cs2.per_schermo() or self.gta.per_schermo()
-        self.schermo.scena = lambda: self.imp["scena"]
+        self.schermo.scena = lambda: musica.per_schermo(self.imp["musica"]) if self.imp["musica"]["attiva"] and self.imp["acceso"] else self.imp["scena"]
         if nuovo:
             self._scrivi()
         self.giro = threading.Thread(target=self._giro, daemon=True)
@@ -265,6 +265,7 @@ class Motore:
             if not stesso:
                 self.inizio = ora
             self.imp["scena"], self.imp["acceso"], self.imp["musica"]["attiva"] = nuova, True, False
+        self.schermo.scena_cambiata()
         self.salva()
 
     def regola(self, id, dati):

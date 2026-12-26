@@ -1067,7 +1067,7 @@ function mostraSchermo() {
   seCambia("sfondi", [s.miei, miniSc, carico, !!neonFoto, S.scena.effetto, S.scena.colori], () => $("scSfondi").replaceChildren(
     el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: () => $("scFile").click()}, el("div", {className: "mini", textContent: carico ? "…" : "+"}), el("strong", {textContent: carico || "Aggiungi il tuo"}), el("small", {textContent: carico ? "Lascia aperta questa pagina" : "Foto, GIF o video"}))),
     ...(!creatore.naturalWidth || s.miei.some(m => m.nome === MEME) ? [] : [el("div", {className: "tess"}, el("button", {type: "button", disabled: !!carico || !s.trovato, onclick: memeSuSchermo}, el("div", {className: "mini", style: `background-image:url(${memeMini()})`}), el("strong", {textContent: MEME}), el("small", {textContent: "Loda il sole"})))]),
-    sfondo("scena", "DOKU al neon", "Prende i colori della scena", neonMini(S.scena)), ...s.miei.map(m => sfondo(m.file, m.nome, "Tuo", miniSc[m.file])), ...s.fabbrica.map((f, i) => sfondo(f, `ASUS ${i + 1}`, "Video già nello schermo"))));
+    sfondo("scena", "DOKU al neon", "Prende i colori della scena o della musica", neonMini(scenaSchermo())), ...s.miei.map(m => sfondo(m.file, m.nome, "Tuo", miniSc[m.file])), ...s.fabbrica.map((f, i) => sfondo(f, `ASUS ${i + 1}`, "Video già nello schermo"))));
   $("scSfondi").querySelectorAll("[data-k]").forEach(t => t.firstChild.setAttribute("aria-pressed", s.attivo && t.dataset.k === s.sfondo));
 }
 function sfondo(file, nome, testo, img) {
@@ -1166,7 +1166,7 @@ function neonDisegna(g, W, H, v, vw, vh, s, t, tl) {      // colore * campo, poi
   g.globalCompositeOperation = "lighter"; g.drawImage(tl[0][0], 0, 0); g.drawImage(tl[1][0], 0, 0); g.globalCompositeOperation = "source-over";
 }
 const neonTele = (W, H) => [tela(W, H), tela(W, H), tela(240, 1)];
-const neonMiniFatte = {};
+const neonMiniFatte = {}, scenaSchermo = () => S.musica.attiva && S.acceso ? {effetto: "centro", colori: S.musica.colori, velocita: 1} : S.scena;      // come musica.per_schermo
 function neonMini(s) {
   if (!neonFoto) return ""; const k = JSON.stringify([s.effetto, s.colori]); if (neonMiniFatte[k]) return neonMiniFatte[k];
   const [c, g] = tela(336, 162); neonDisegna(g, 336, 162, neonFoto, neonFoto.width, neonFoto.height, s, 5, neonTele(336, 162)); return neonMiniFatte[k] = c.toDataURL("image/jpeg", .85);
@@ -1196,7 +1196,7 @@ async function guardaNeon() {                 // se la scena è sua, prepara lo 
     const m = await api.schermo_neon().catch(() => null); if (!m) { era = ""; continue; }
     if (m.chiave !== era) { era = m.chiave; await pausa(2000); continue; }
     try {
-      const firma = () => JSON.stringify([S.scena.effetto, S.scena.colori, S.scena.velocita]), f0 = firma(), b = await neonFai(m.scena, () => firma() === f0 && !document.hidden && !carico);
+      const firma = () => { const s = scenaSchermo(); return JSON.stringify([s.effetto, s.colori, s.velocita]); }, f0 = firma(), b = await neonFai(m.scena, () => firma() === f0 && !document.hidden && !carico);
       if (b && !carico) { await spedisci(b); await api.schermo_neon_fatto(m.chiave); }
     } catch { neonFermo = Date.now() + 60000; }
     era = "";

@@ -27,6 +27,11 @@ _BANDE = [(_F >= a) & (_F < b) for a, b in ((30, 160), (160, 2500), (2500, 12000
 _HANN = np.hanning(FINESTRA)
 
 
+def per_schermo(m):
+    """La scena per lo sfondo del dissipatore: onde dal centro coi colori della musica. A tempo no: a ogni cambio di video lo schermo si ferma un secondo e mezzo."""
+    return {"effetto": "centro", "colori": m["colori"], "velocita": 1.0}
+
+
 def pulisci(m):
     """Impostazioni valide qualunque cosa arrivi (finestra o file)."""
     m, p = m if isinstance(m, dict) else {}, dict(BASE)
