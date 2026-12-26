@@ -37,7 +37,7 @@ MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
 NEONI = re.compile(r"doku_neon[0-9a-f]{10}\.mp4")
 POSTA = re.compile(r"doku_posta[0-9a-f]{8}\.mp4")           # i messaggi di Andrea: restano sul dissipatore solo mentre si vedono
 FILM = re.compile(r"doku_cs2[a-z]+_[0-9a-f]{6}\.mp4")        # le animazioni di CS2, fatte da film_cs2.py
-INFO = re.compile(r"doku_info_[0-9a-f]{6}\.jar")             # il programmino che scrive le info, in info/
+INFO = re.compile(r"doku_(info|vista)_[0-9a-f]{6}\.jar")     # i programmini che disegnano sullo schermo, in info/
 TEMP = "/data/local/tmp/"
 MASSIMO = 60_000_000                                     # byte per un file
 QUANTI = 12
@@ -310,12 +310,12 @@ class Adb:
                 raise OSError("lo schermo non ha mandato le misure")
             return w, h, self._tanti(s, w * h * 4) if tutta else b""
 
-    def info(self, nome, w, h):
-        """Avvia il programmino che disegna le info (info/Info.java). Vive finché resta aperto il collegamento restituito."""
+    def programma(self, nome, classe, w, h):
+        """Avvia un programmino che disegna sullo schermo (info/*.java). Vive finché resta aperto il collegamento restituito."""
         assert INFO.fullmatch(nome)
         s = self._schermo()
         try:
-            self._chiedi(s, f"exec:CLASSPATH={TEMP}{nome} app_process / Info {w} {h} 2>&1")
+            self._chiedi(s, f"exec:CLASSPATH={TEMP}{nome} app_process / {classe} {w} {h} 2>&1")
         except Exception:
             s.close()
             raise
@@ -371,7 +371,7 @@ class Info:
             nome = f"doku_info_{hashlib.sha1(b).hexdigest()[:6]}.jar"
             self.adb.metti(nome, b)
             w, h, _ = self.adb.grezza()
-            s = self.adb.info(nome, w, h)
+            s = self.adb.programma(nome, "Info", w, h)
             s.sendall((self.ultime + "\n").encode())
             detto, fine = b"", time.monotonic() + 15
             while b"pronto" not in detto:

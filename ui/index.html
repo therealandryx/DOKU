@@ -1107,8 +1107,9 @@ function mostraGiri(g) {
 }
 function mostraPosta() {
   const p = S.posta; $("po").hidden = !p.vista; $("po").style.display = p.vista ? "" : "none"; $("poCopia").hidden = !p.attiva; $("poSi").textContent = p.attiva ? "Spegni i messaggi" : "Ricevi i messaggi";
-  $("poT").textContent = !p.attiva ? "andryx ti può mandare messaggi e GIF sul dissipatore. Si vedono per 10 secondi, poi torna tutto com'era. Passano cifrati da internet, sul servizio ntfy.sh."
+  $("poT").textContent = !p.attiva ? "andryx ti può mandare messaggi e GIF sul dissipatore, che si vedono per 10 secondi, e la sua webcam in diretta. Poi torna tutto com'era. Passano cifrati da internet, sul servizio ntfy.sh."
     : !S.schermo.attivo ? "Accesi, ma lo schermo non lo comanda DOKU: premi il pulsante in alto, se no non si vedono."
+    : p.diretta ? "andryx è in diretta sul tuo dissipatore. Se non vuoi vederlo, premi Spegni i messaggi."
     : p.collegata ? "Accesi. Se andryx non ha ancora il codice, premi Copia il codice e mandaglielo." : p.errore ? "Non riesco a collegarmi a internet. Riprovo da solo." : "Mi collego…";
 }
 $("poSi").onclick = async () => { const si = !S.posta.attiva; await api.posta_accendi(si); S = await api.stato(); mostra(); toast(si ? "Ora copia il codice e mandalo ad andryx" : "Messaggi spenti: il codice di prima non vale più"); };

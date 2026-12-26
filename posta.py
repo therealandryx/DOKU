@@ -1,5 +1,6 @@
 """I messaggi e le GIF che arrivano dal programma di Andrea (Andryx Live Studio) e si vedono sul dissipatore per 10 secondi.
 Passano da ntfy.sh, un servizio pubblico, o arrivano dal PC di Andrea e da lì passa solo l'indirizzo: in tutti e due i casi sono cifrati, e chi non ha il codice non può né leggerli né mandarne.
+Quando Andrea fa una diretta, le immagini della sua webcam si vedono finché non smette (diretta.py). Si ferma anche spegnendo i messaggi.
 Il codice nasce qui e arriva ad Andrea con un annuncio che solo il suo programma sa aprire (ANDREA è la sua chiave pubblica).
 È una sorpresa: la finestra non ne parla finché non arriva il primo messaggio. Da lì in poi c'è il pulsante per spegnerli, e deve restare.
 Si collega solo se c'è il dissipatore. Dal PC non esce altro che l'annuncio e se il messaggio si è visto (con quanto i colori dello schermo somigliano a quelli del messaggio, mai la foto). Mai il codice in stato(), nel rapporto o nel repository.
@@ -17,6 +18,8 @@ import urllib.request
 
 import certifi
 import numpy as np
+
+import diretta
 
 SITO = "https://ntfy.sh"
 ANDREA = int(
@@ -85,9 +88,10 @@ def pulisci(d):
 class Posta:
     """Ascolta finché c'è un codice e il dissipatore è collegato. mostra(video) lo mette sul dissipatore e dice com'è andata."""
 
-    def __init__(self, codice, mostra, pronto, primo, annuncia=True, misure=lambda: ""):
+    def __init__(self, codice, mostra, pronto, primo, annuncia=True, misure=lambda: "", vista=lambda: None):
         self.codice, self.mostra, self.pronto, self.primo, self.annuncia, self.misure = codice, mostra, pronto, primo, annuncia, misure
         self._detto = 0.0
+        self.vista, self._dir, self._com_era, self.in_diretta = vista, None, "", False      # vista(): chi disegna le immagini dal vivo, o None se lo schermo non lo comanda DOKU
         self.collegata, self.errore, self.arrivati, self._visti = False, "", 0, []
         self._giro = 0
         self._parti()
@@ -141,6 +145,8 @@ class Posta:
         if giro != self._giro or m.get("id") in self._visti:
             return
         self._visti = [*self._visti[-50:], m.get("id")]
+        if not url and self._dal_vivo(giro, codice, m):
+            return
         if url.startswith(SITO + "/file/"):
             with urllib.request.urlopen(url, timeout=30) as r:
                 busta = r.read(MASSIMO + 1)
@@ -164,6 +170,34 @@ class Posta:
         if esito not in ("spento", "errore"):
             self.primo()
         self._rispondi(codice, id, esito, self.misure())
+
+    def _dal_vivo(self, giro, codice, m):
+        """Andrea comincia una diretta. Va per conto suo, così i messaggi si ricevono lo stesso. Falso se non è una diretta."""
+        try:
+            d = json.loads(apri(codice, "diretta", base64.b64decode(str(m.get("message", "")), validate=True)) or b"{}")
+        except ValueError:
+            return False
+        id, url = str(d.get("id", "")), str(d.get("url", ""))
+        if not id or not DIRETTO.fullmatch(url) or id in self._visti:
+            return False
+        self._visti.append(id)
+        self.arrivati += 1
+        self._dir = id                                   # se ce n'era un'altra si ferma
+
+        def va():
+            v = self.vista()
+            if v is None:
+                return self._rispondi(codice, id, "spento")
+            self._rispondi(codice, id, "apro")
+            x = diretta.Diretta(url, lambda b: apri(codice, "foto", b), v, lambda: self._dir == id and giro == self._giro,
+                                lambda: (self.primo(), setattr(self, "in_diretta", True), threading.Thread(target=self._rispondi, args=(codice, id, "vista"), daemon=True).start()))
+            com = x.segui()
+            if self._dir == id:
+                self.in_diretta = False
+            self._com_era = f"{com}, foto mostrate {x.mostrate}, {x.errore or 'nessun errore'}"
+            self._rispondi(codice, id, com, x.errore if com != "finita" else "")
+        threading.Thread(target=va, daemon=True).start()
+        return True
 
     def _dal_pc(self, codice, m):
         """La busta presa direttamente dal PC di Andrea, o None. Se non riesce lo dice, e lui la rimanda da ntfy.sh."""
@@ -205,8 +239,8 @@ class Posta:
 
     def riga(self):
         """Per il rapporto."""
-        return f"  messaggi: {'accesi' if self.codice else 'spenti'}, collegati: {'sì' if self.collegata else 'no'}, arrivati: {self.arrivati}, errore: {self.errore or 'nessuno'}"
+        return f"  messaggi: {'accesi' if self.codice else 'spenti'}, collegati: {'sì' if self.collegata else 'no'}, arrivati: {self.arrivati}, errore: {self.errore or 'nessuno'}{', ultima diretta: ' + self._com_era if self._com_era else ''}"
 
     def stato(self):
         """Senza il codice."""
-        return {"attiva": bool(self.codice), "collegata": self.collegata, "errore": self.errore if not self.collegata else ""}
+        return {"attiva": bool(self.codice), "collegata": self.collegata, "diretta": self.in_diretta, "errore": self.errore if not self.collegata else ""}
