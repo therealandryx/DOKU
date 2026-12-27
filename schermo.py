@@ -30,9 +30,9 @@ PEZZO = 1024                                             # un messaggio più lun
 CARTELLA = "/sdcard/pcMedia/"
 NEON = "scena"                                           # lo sfondo DOKU al neon, che prende i colori della scena
 FABBRICA = [f"RYUO_IV_HW_Info_0{i}.mp4" for i in range(1, 6)]
-SCRITTE = ("", "Date&Time", "CPU Usage", "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization", *giri.VOCI)
+SCRITTE = ("", "Date&Time", "CPU Usage", giri.CPU, "GPU Temperature", "GPU Load", "GPU Speed", "GPU Power", "Memory Utilization", *giri.VOCI)
 BASE = {"attivo": False, "sfondo": NEON, "neon": True, "scritte": ["GPU Temperature", "CPU Usage", "Memory Utilization", "Date&Time", "", ""],
-        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1, "nomi": [""] * 7}
+        "titoli": "#ff2036", "valori": "#ffffff", "luce": 85, "miei": [], "cs2": True, "fuso": "Europe/Rome", "pompa": -1, "ventole": -1, "profilo": 0, "curva": {"ventole": [30, 60, 80], "pompa": [50, 70, 90]}, "nomi": [""] * 7}
 MIO = re.compile(r"doku_[0-9a-f]{8}\.(jpg|mp4)")
 NEONI = re.compile(r"doku_neon[0-9a-f]{10}\.mp4")
 POSTA = re.compile(r"doku_posta[0-9a-f]{8}\.mp4")           # i messaggi di Andrea: restano sul dissipatore solo mentre si vedono
@@ -41,6 +41,17 @@ INFO = re.compile(r"doku_(info|vista)_[0-9a-f]{6}\.jar")     # i programmini che
 TEMP = "/data/local/tmp/"
 MASSIMO = 60_000_000                                     # byte per un file
 QUANTI = 12
+
+
+def _curva(c):
+    """Le velocità scelte a mano, in %: processore fresco, caldo, molto caldo. Non scendono mai salendo di temperatura."""
+    f = {}
+    for k, base in BASE["curva"].items():
+        v = c.get(k) if isinstance(c, dict) else None
+        v = v if isinstance(v, list) and len(v) == 3 and all(type(x) is int for x in v) else base
+        v = [max(20, min(100, x)) for x in v]
+        f[k] = [v[0], max(v[:2]), max(v)]
+    return f
 
 
 def pulisci(s):
@@ -55,6 +66,7 @@ def pulisci(s):
     return {"attivo": bool(s["attivo"]), "cs2": bool(s["cs2"]), "neon": True, "miei": miei, "scritte": scritte + [""] * (6 - len(scritte)),
             "sfondo": s["sfondo"] if s["sfondo"] in (NEON, *FABBRICA) or s["sfondo"] in [m["file"] for m in miei] else NEON,
             **{k: s[k] if type(s[k]) is int and -1 <= s[k] < 7 else -1 for k in ("pompa", "ventole")},
+            "profilo": s["profilo"] if type(s["profilo"]) is int and 0 <= s["profilo"] <= 4 else 0, "curva": _curva(s["curva"]),
             "nomi": [str(x or "")[:24].strip() for x in (s["nomi"] if isinstance(s["nomi"], list) else [])[:7] + [""] * 7][:7],
             "titoli": colore("titoli"), "valori": colore("valori"), "luce": max(5, min(100, int(s["luce"]))) if isinstance(s["luce"], (int, float)) else 85,
             "fuso": s["fuso"] if re.fullmatch(r"[A-Za-z_+\-0-9/]{1,40}", str(s["fuso"])) else BASE["fuso"]}
@@ -95,7 +107,7 @@ def _apri(percorso):
 
 # ---------- numeri da mostrare ----------
 class Sensori:
-    """Quello che Windows e NVIDIA dicono senza installare driver. La temperatura del processore non c'è: servirebbe un driver."""
+    """Quello che Windows e NVIDIA dicono senza installare driver. La temperatura del processore la dà giri.py."""
 
     def __init__(self):
         self.k, self.prima, self.gpu = ctypes.windll.kernel32, None, None
@@ -416,6 +428,7 @@ class Schermo:
         self.h, self.n, self.sens, self.vivo = None, 0, None, True
         self.errore_cs2 = ""
         self.giri, self._rpm = giri.Giri(), {}           # _rpm: gli ultimi giri mandati allo schermo
+        self.giri.scegli(imp["profilo"], imp["curva"])
         self._fai, self._sveglia, self._carico = set(), threading.Event(), bytearray()
         self.lock = threading.Lock()
         self.cs2 = lambda: None                          # chi dà i dati della partita
@@ -447,6 +460,8 @@ class Schermo:
                 self._fai.add("scritte")
             if "luce" in cambi:
                 self._fai.add("luce")
+            if cambi & {"profilo", "curva"}:
+                self.giri.scegli(self.imp["profilo"], self.imp["curva"])
         self._sveglia.set()
 
     def vista(self):
@@ -743,7 +758,7 @@ class Schermo:
                 f"  ultimo sfondo mandato: {self._ultimo[0] or 'nessuno'}, {time.monotonic() - self._ultimo[1]:.0f} s fa, errore: {self.errore_sfondo or 'nessuno'}, si muove: {muove}",
                 f"  risposte dello schermo: {self.risposte}, l'ultima {time.monotonic() - self._sentito:.0f} s fa",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
-                f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}, letture saltate: {self.giri.saltate} {self.giri.perche}",
+                f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}, letture saltate: {self.giri.saltate} {self.giri.perche}, lettore {'vecchio' if self.giri.vecchio else 'nuovo'}, profilo: {self.imp['profilo']} {self.giri.ventole or 'non detto'}",
                 f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}",
                 "  dal diario dello schermo:", *(f"    {r}" for r in diario)]
 
@@ -768,7 +783,7 @@ class Schermo:
         i = self.imp
         pulito = any(m["file"] == i["sfondo"] and m.get("pulito") for m in i["miei"])
         # se i giri non si sanno, via la scritta: lo schermo terrebbe sotto il numero di prima, come fosse vero
-        scritte = [""] * 6 if pulito else [x if giri.VOCI.get(x, "") in ("", *self._rpm) else "" for x in i["scritte"]]
+        scritte = [""] * 6 if pulito else [x if {**giri.VOCI, giri.CPU: "cpu"}.get(x, "") in ("", *self._rpm) else "" for x in i["scritte"]]
         return {"id": "Customization", "sysinfoDisplay": scritte,
                 "settings": {"titleColor": i["titoli"], "contentColor": i["valori"], "filter": {"value": None, "opacity": 100}, "badges": []}}
 
@@ -942,7 +957,9 @@ class Schermo:
                             self._manda("brightness", {"value": self.imp["luce"]})
                     if time.monotonic() - dati >= 0.95 or "tutto" in fai:      # senza questi, dopo 10 secondi lo schermo torna com'era
                         dati = time.monotonic()
-                        self._manda("all", {**self.sens.leggi(), "fans": [{"onBoard": True, "name": v[10:], "value": self._rpm[k]} for v, k in giri.VOCI.items() if k in self._rpm]})
+                        d, gradi = self.sens.leggi(), self._rpm.get("cpu", 0)
+                        d["cpu"].update(temperature=gradi, temperaturePackage=gradi)
+                        self._manda("all", {**d, "fans": [{"onBoard": True, "name": v[10:], "value": self._rpm[k]} for v, k in giri.VOCI.items() if k in self._rpm]})
                     self._ascolta()
                     self.collegato, self.errore = True, ""
             except Exception as e:                       # staccato, addormentato, occupato: si riprova

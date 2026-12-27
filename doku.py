@@ -340,10 +340,13 @@ class Api:
     def schermo_giri_attiva(self):
         """Chiede il permesso, poi mette i giri nelle scritte rimaste vuote. Restituisce "" o cosa non è andato."""
         s = self._m.schermo
+        rinnova = s.giri.pronto                          # leggeva già: cambia solo il lettore, le scritte restano come le ha messe
         if ram.manca_pawnio():
             return "Manca PawnIO, il componente che legge la scheda madre. Accendi prima la RAM dal controllo guidato."
         if not s.giri.attiva():
             return "Windows non ha dato il permesso. Riprova e scegli Sì."
+        if rinnova:
+            return ""
         scritte = list(s.imp["scritte"])
         for v in giri.VOCI:
             if v not in scritte and "" in scritte:

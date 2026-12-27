@@ -1,5 +1,20 @@
 [
   {
+    "titolo": "Velocità delle ventole",
+    "voci": [
+      "Nella pagina Schermo scegli tra Silenzioso, Standard, Turbo, Massima e Personalizzato, dove decidi tu le percentuali. Quando chiudi DOKU tornano le velocità del BIOS.",
+      "Sul dissipatore puoi mostrare la temperatura del processore: sceglila in una delle sei scritte.",
+      "I giri di pompa e ventole non spariscono più: un altro programma chiudeva la lettura ogni pochi secondi, ora DOKU la riapre subito.",
+      "Per attivarli apri la pagina Schermo e premi Aggiorna il lettore: Windows chiede il permesso una volta."
+    ]
+  },
+  {
+    "titolo": "Fnatic BOLT",
+    "voci": [
+      "Ora DOKU legge i quattro profili del mouse: puoi cambiare profilo e DPI da Le tue luci."
+    ]
+  },
+  {
     "titolo": "Schermo del dissipatore",
     "voci": [
       "Ho preparato il dissipatore per una funzione nuova. Per adesso non devi fare niente."

@@ -19,6 +19,7 @@ CASA = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "DOKU"
 EXE = CASA / "OpenRGB" / "OpenRGB.exe"
 GIRI = "DOKU-Giri"                                       # il lettore dei giri del dissipatore, vedi giri.py
 EXE_GIRI = CASA / "Giri" / "DOKU-giri.exe"
+LETTORE = b"DOKU-LETTORE-2"                              # lo stesso scritto in lettore/Giri.cs: si alza solo quando cambia il lettore
 ARGOMENTI = "--server --noautoconnect --loglevel 5"
 
 
@@ -83,6 +84,14 @@ def togli():
 
 def giri_pronto():
     return EXE_GIRI.is_file() and _sch("/query", "/tn", GIRI)
+
+
+def giri_vecchio():
+    """Il lettore installato è di prima: per cambiarlo serve di nuovo il permesso di Windows. Guarda il segno, non il file: ogni pacchetto lo ricompila."""
+    try:
+        return LETTORE not in EXE_GIRI.read_bytes()
+    except OSError:
+        return False
 
 
 def giri_avvia():

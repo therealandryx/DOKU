@@ -246,15 +246,19 @@ class AdbFinto:
 class PermessoFinto:
     """Al posto di permesso.py e del lettore dei giri: scrive giri.txt come lettore/Giri.cs."""
     def __init__(self, dato=False):
-        self.dato, self.risposta, self.testo, self.partito = dato, True, "ok D802 640,1210,0,815,0,0,{pompa}\n", False
+        self.dato, self.risposta, self.testo, self.partito, self.vecchio = dato, True, "ok D802 640,1210,0,815,0,0,{pompa} 0 59.6\n", False, False
         self.file = Path(tempfile.mkdtemp()) / "giri.txt"
 
     def giri_pronto(self):
         return self.dato
 
     def giri_chiedi(self):
-        self.dato = self.risposta
+        self.dato = self.dato or self.risposta
+        self.vecchio = self.vecchio and not self.risposta
         return self.risposta
+
+    def giri_vecchio(self):
+        return self.vecchio
 
     def giri_avvia(self):
         if not self.partito:

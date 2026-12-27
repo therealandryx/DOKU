@@ -51,8 +51,16 @@ def _chiedi(h, comando, *dati):
     raise Guaio("Il mouse non risponde: muovilo per svegliarlo e riprova.")
 
 
+def _sezione(h, profilo, quale):
+    """Il mouse ripete profilo e sezione, poi dà i valori (visto sul mouse di Ale, 27/12/2026)."""
+    r = _chiedi(h, LEGGI, profilo, quale)
+    if list(r[:2]) != [profilo, quale]:
+        raise Guaio(STRANO)
+    return r[2:]
+
+
 def _luce(h, profilo):
-    r = _chiedi(h, LEGGI, profilo, LUCE)[1:]
+    r = _sezione(h, profilo, LUCE)
     if len(r) < 8 or r[0] not in VALORI:
         raise Guaio(STRANO)
     return list(r[:1 + VALORI[r[0]]])
@@ -68,7 +76,7 @@ def _attivo(h):
 def _sensore(h, profilo):
     """I 10 valori del sensore: DPI x (2, prima il basso), DPI y (2), altezza di stacco, angoli, riposo, rimbalzo, frequenza (2).
     Se uno solo non torna, l'ordine non è quello che credo: non si scrive."""
-    s = list(_chiedi(h, LEGGI, profilo, SENSORE)[1:][:10])
+    s = list(_sezione(h, profilo, SENSORE)[:10])
     if not _sano(s):
         raise Guaio(STRANO)
     return s

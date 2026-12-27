@@ -47,7 +47,7 @@ class Mouse:
         if c not in (bolt.LEGGI, bolt.PROFILO, bolt.VERSIONE):
             self.altri.append(c)
         if not self.muto:
-            r = {bolt.PROFILO: [self.profilo], bolt.VERSIONE: list(self.versione), bolt.LEGGI: [0, *(self.dpi if d[1] == bolt.SENSORE else self.luci).get(d[0], [])]}[c]
+            r = {bolt.PROFILO: [self.profilo], bolt.VERSIONE: list(self.versione), bolt.LEGGI: [d[0], d[1], *(self.dpi if d[1] == bolt.SENSORE else self.luci).get(d[0], [])]}[c]
             self.coda += [[2, 9, 9], ([c, *r] + [0] * 64)[:64]]      # prima un avviso che non c'entra
         return 65
 
