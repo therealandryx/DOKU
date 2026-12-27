@@ -1,5 +1,12 @@
 [
   {
+    "titolo": "Anteprima del dissipatore fluida",
+    "voci": [
+      "Nella pagina Schermo lo sfondo ora scorre fluido, con le scritte sopra. Con gli sfondi ASUS e durante la partita restano le foto, che vanno a scatti.",
+      "Se scegli la temperatura del processore o i giri e non si vedono, DOKU ti dice cosa manca."
+    ]
+  },
+  {
     "titolo": "Velocità delle ventole",
     "voci": [
       "Nella pagina Schermo scegli tra Silenzioso, Standard, Turbo, Massima e Personalizzato, dove decidi tu le percentuali. Quando chiudi DOKU tornano le velocità del BIOS.",

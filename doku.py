@@ -314,6 +314,9 @@ class Api:
     def schermo_vista(self):
         return self._m.schermo.vista()
 
+    def schermo_film(self, nome, da):
+        return self._m.schermo.film_pezzo(nome, da)
+
     def schermo_imposta(self, dati):
         self._m.schermo.imposta(dati)
         self._m.salva()

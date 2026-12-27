@@ -427,6 +427,7 @@ class Schermo:
         self.trovato, self.collegato, self.errore, self.firmware = False, False, "", ""
         self.h, self.n, self.sens, self.vivo = None, 0, None, True
         self.errore_cs2 = ""
+        self._dati = None                                # gli ultimi numeri mandati allo schermo
         self.giri, self._rpm = giri.Giri(), {}           # _rpm: gli ultimi giri mandati allo schermo
         self.giri.scegli(imp["profilo"], imp["curva"])
         self._fai, self._sveglia, self._carico = set(), threading.Event(), bytearray()
@@ -464,7 +465,40 @@ class Schermo:
                 self.giri.scegli(self.imp["profilo"], self.imp["curva"])
         self._sveglia.set()
 
+    def _file_locale(self, nome):
+        """La copia sul PC di uno sfondo che sta sul dissipatore, o None (quelli di fabbrica stanno solo lì)."""
+        f = self._neon_file(nome[9:-4]) if NEONI.fullmatch(nome) else self.casa / nome if nome in [m["file"] for m in self.imp["miei"]] else None
+        return f if f and f.is_file() else None
+
+    def film_pezzo(self, nome, da):
+        """Lo sfondo a pezzi, per farlo scorrere nella finestra."""
+        f = self._file_locale(str(nome))
+        if not f:
+            return None
+        with f.open("rb") as x:
+            x.seek(int(da))
+            return {"pezzo": base64.b64encode(x.read(1_500_000)).decode(), "tutto": f.stat().st_size}
+
+    def _righe_vista(self):
+        """[[etichetta, numero]] delle sei scritte, come le scrive lo schermo."""
+        d, r, f = self._dati, self._rpm, []
+        for x in self._scritte()["sysinfoDisplay"]:
+            if x in giri.VOCI:
+                f.append([x[10:], f"{r[giri.VOCI[x]]} RPM"])
+            elif x == "Date&Time":
+                f.append([time.strftime("%d/%m/%Y"), time.strftime("%H:%M")])
+            elif x and d:
+                a, b, u = {"CPU Usage": ("cpu", "usage", "%"), giri.CPU: ("cpu", "temperature", "°C"), "GPU Temperature": ("gpu", "temperature", "°C"), "GPU Load": ("gpu", "load", "%"),
+                           "GPU Speed": ("gpu", "speed", " MHz"), "GPU Power": ("gpu", "power", " W"), "Memory Utilization": ("memory", "load", "%")}[x]
+                f.append([x.split()[0], f"{d[a][b]}{u}"])
+            else:
+                f.append(["", ""])
+        return f
+
     def vista(self):
+        """Se lo sfondo c'è anche sul PC la finestra lo fa scorrere da sola. Se no una foto dello schermo: ne arriva al massimo una o due al secondo."""
+        if self.imp["attivo"] and self.collegato and self._visita is None and self._cs is None and self._file_locale(self._ultimo[0] or ""):
+            return {"film": self._ultimo[0], "righe": self._righe_vista(), "titoli": self.imp["titoli"], "valori": self.imp["valori"]}
         try:
             return {"img": "data:image/png;base64," + base64.b64encode(self.adb.foto()).decode()}
         except (OSError, ValueError, subprocess.SubprocessError) as e:
@@ -959,6 +993,7 @@ class Schermo:
                         dati = time.monotonic()
                         d, gradi = self.sens.leggi(), self._rpm.get("cpu", 0)
                         d["cpu"].update(temperature=gradi, temperaturePackage=gradi)
+                        self._dati = d
                         self._manda("all", {**d, "fans": [{"onBoard": True, "name": v[10:], "value": self._rpm[k]} for v, k in giri.VOCI.items() if k in self._rpm]})
                     self._ascolta()
                     self.collegato, self.errore = True, ""

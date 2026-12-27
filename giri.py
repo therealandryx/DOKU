@@ -34,7 +34,7 @@ class Giri:
         self.pronto, self.errore, self._v, self._quando = permesso.giri_pronto(), "", None, 0.0
         self._via, self.saltate, self._ultima = time.monotonic(), 0, 0.0      # letture non riuscite, per il rapporto
         self.perche, self.ventole, self._nome, self._riavvio = "", "", None, time.monotonic()
-        self.cpu = 0.0                                   # temperatura del processore, 0 = non si sa
+        self.cpu, self._caldo = 0.0, 0.0                 # temperatura del processore, 0 = non si sa
         self.vecchio = self.pronto and permesso.giri_vecchio()        # il lettore installato è di una versione di DOKU di prima
         if self.pronto:
             threading.Thread(target=permesso.giri_avvia, daemon=True).start()
@@ -71,7 +71,9 @@ class Giri:
                 v, e = interpreta(t)
                 if v:
                     p = t.split() + ["", "0"]
-                    self.ventole, self.cpu = p[3], float(p[4]) if len(p) == 7 else 0.0
+                    self.ventole, gradi = p[3], float(p[4]) if len(p) == 7 else 0.0
+                    if gradi or time.monotonic() - self._caldo > TIENI:      # una lettura saltata non fa sparire la scritta
+                        self.cpu, self._caldo = gradi, time.monotonic()
                     self._v, self.errore, self._quando = v, "", time.monotonic()
                 elif e != "lettura rovinata":            # un altro programma stava leggendo la scheda madre: il numero di prima vale ancora un po'
                     if quando != self._ultima:
