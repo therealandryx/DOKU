@@ -20,6 +20,7 @@ import musica
 import permesso
 import posta
 import ram
+import telefono
 import tuya
 from motore import APP, FILE, PACCO, QUI, Motore, _exe, aspetto as motore_aspetto, pulisci
 
@@ -31,6 +32,7 @@ class Api:
         self._m, self._win = motore, None
         self._agg, self._riapri = aggiorna.Aggiorna(APP, FILE.parent, lambda: motore.imp["aggiorna"]), False
         self._guida = []
+        self._tel = telefono.Telefono(motore.imp["telefono"], self._comando, self._riassunto, self._tel_ricorda)
 
     def stato(self):
         return self._m.stato()
@@ -328,6 +330,70 @@ class Api:
     def schermo_giri(self):
         s = self._m.schermo
         return s.giri.stato(s.imp)
+
+    # ---------- telefono ----------
+    def telefono(self):
+        return self._tel.stato()
+
+    def telefono_abbina(self):
+        self._tel.abbina()
+        return self._tel.stato()
+
+    def telefono_smetti(self):
+        self._tel.smetti()
+        return self._tel.stato()
+
+    def telefono_scollega(self):
+        self._tel.scollega()
+        return self._tel.stato()
+
+    def _tel_ricorda(self, segreto):
+        self._m.imp["telefono"] = segreto
+        self._m.salva()
+
+    def _comando(self, cosa, v):
+        """Tutto e solo quello che si può fare dal telefono."""
+        m = self._m
+        if cosa == "scena" and isinstance(v, dict):
+            m.scena(v)
+        elif cosa == "mia":                              # una scena salvata, per nome: con i livelli sarebbe troppo lunga da spedire
+            for s in [s for s in m.imp["mie"] if s["nome"] == v][:1]:
+                m.scena(s)
+        elif cosa == "accendi":
+            self.accendi(v)
+        elif cosa == "luminosita":
+            self.luminosita(v)
+        elif cosa == "velocita":
+            m.scena({**m.imp["scena"], "velocita": v})
+        elif cosa == "musica" and isinstance(v, dict):
+            self.musica_imposta({k: x for k, x in v.items() if k in ("attiva", "effetto", "sensibilita", "colori")})
+        elif cosa == "schermo" and isinstance(v, dict):
+            self.schermo_imposta({k: x for k, x in v.items() if k in ("attivo", "sfondo", "luce", "profilo", "cs2")})
+        elif cosa == "luce" and isinstance(v, dict) and v.get("id") in [l.id for l in m.luci()]:
+            m.regola(v["id"], {k: x for k, x in v.items() if k in ("attiva", "luminosita")})
+        elif cosa == "sincronizza":
+            m.sincronizza()
+        elif cosa == "cs2":
+            self.cs2_imposta("attivo", v)
+        elif cosa == "gta":
+            self.gta_imposta("attivo", bool(v))
+
+    def _riassunto(self, quanto):
+        """Quello che il telefono fa vedere. quanto = quante scene salvate, luci e sfondi: da fuori casa lo spazio è poco."""
+        m = self._m
+        with m.lock:
+            i, s = m.imp, m.schermo
+            sc, g = i["scena"], s.giri.stato(s.imp)
+            corta = lambda x: {"nome": x["nome"], "effetto": x["effetto"], "colori": x["colori"], "velocita": round(x["velocita"], 3), "forza": round(x["forza"], 3)}
+            v = {"acceso": i["acceso"], "luminosita": round(i["luminosita"], 3), "scena": corta(sc), "mie": [corta(x) for x in i["mie"][:quanto]],
+                 "musica": {k: i["musica"][k] for k in ("attiva", "effetto", "sensibilita", "colori")}, "gioco": m.gioca(), "cs2": i["cs2"]["attivo"], "gta": i["gta"]["attivo"],
+                 "luci": [{"id": l.id, "nome": l.nome, "attiva": i["dispositivi"].get(l.id, {}).get("attiva", True), "luminosita": round(i["dispositivi"].get(l.id, {}).get("luminosita", 1.0), 2)} for l in m.luci()[:max(quanto, 12)]],
+                 "schermo": {"trovato": s.trovato, "attivo": s.imp["attivo"], "luce": s.imp["luce"], "sfondo": s.imp["sfondo"], "profilo": s.imp["profilo"], "cs2": s.imp["cs2"], "fabbrica": len(s.stato()["fabbrica"]),
+                             "miei": [{"file": x["file"], "nome": x["nome"]} for x in s.imp["miei"][:quanto]]},
+                 "giri": {k: g.get(k) for k in ("pronto", "profili", "pompa", "ventole", "cpu")}, "versione": self._agg.versione, "app": telefono.APP}
+            if sc["effetto"] == "mio" and quanto >= 40:
+                v["scena"]["livelli"] = sc["livelli"]
+            return v
 
     # ---------- messaggi da andryx ----------
     def posta_accendi(self, si):

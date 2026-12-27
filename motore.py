@@ -46,7 +46,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aspetto": {"menu": "alto", "stile": "insegna"}, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
+        "entrata": True, "aspetto": {"menu": "alto", "stile": "insegna"}, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "telefono": "", "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",

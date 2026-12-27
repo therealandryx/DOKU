@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:">
+<title>DOKU</title>
+<style>
+:root{--muro:#0c1212;--piano:#131c1c;--alto:#1c2828;--bordo:#2b3a3a;--testo:#e9f0ee;--tenue:#9bafab;--rosso:#ff2036}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--muro);color:var(--testo);font:400 16px/1.4 "Roboto Condensed","Roboto",sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}button{border:0;background:none}
+:focus-visible{outline:2px solid var(--testo);outline-offset:2px}
+h1{font-size:27px;line-height:1.1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h2{font-size:19px;font-weight:700;margin:22px 0 10px}h2:first-child{margin-top:4px}
+.testa{position:relative;flex:none;height:204px}
+#luce{position:absolute;inset:0;width:100%;height:100%}
+.dentro{position:absolute;inset:0 0 24px;display:grid;grid-template-columns:104px 1fr;gap:0 16px;align-items:center;padding:12px 18px 10px 14px}
+#potere{width:104px;height:112px;padding:0}
+#potere svg{width:100%;height:100%;overflow:visible}
+#potere path{fill:#4a1118;stroke:#6b1a24;stroke-width:6;transition:fill .2s,stroke .2s}
+.su #potere path{fill:#ff2a3e;stroke:#ff8088}.su #potere svg{filter:drop-shadow(0 0 14px #ff1428bb)}
+#potere:active{transform:scale(.96)}
+.chi{min-width:0}
+#filo{display:flex;align-items:center;gap:7px;font-size:14px;color:#c6d3d0;margin-top:4px}
+#filo i{width:9px;height:9px;border-radius:50%;background:#e0a030;flex:none}
+.casa #filo i{background:#3ddc84}.fuori #filo i{background:#3da8ff}
+.testa .curs{grid-column:1/-1}
+.curs{display:block}.curs>span{display:flex;justify-content:space-between;font-size:15px}
+.curs b{font-weight:400;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:36px;background:none;display:block;margin:0;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--testo) var(--p,50%),#ffffff38 var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:50%;background:var(--testo);margin-top:-9px;box-shadow:0 1px 4px #0009}
+main{flex:1;overflow-y:auto;padding:16px 14px 20px;overscroll-behavior:contain}
+.vuota main,.vuota .testa .curs{visibility:hidden}
+.morto main,.morto .testa .curs{opacity:.4;pointer-events:none}
+nav{flex:none;display:flex;background:var(--piano);box-shadow:0 -1px 0 var(--bordo)}
+nav button{flex:1;padding:8px 0 9px;font-size:13px;color:var(--tenue);display:grid;justify-items:center;gap:3px}
+nav svg,.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-selected=true]{color:var(--testo)}nav button[aria-selected=true] svg{stroke:var(--rosso)}
+#veB h2,#scB h2{margin-top:26px!important}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.t{display:block;text-align:left;border-radius:12px;background:var(--piano);overflow:hidden;padding:0;box-shadow:0 0 0 1px var(--bordo);min-width:0}
+.t[aria-pressed=true]{box-shadow:0 0 0 2px var(--rosso)}
+.t:active{background:var(--alto)}
+.t canvas{display:block;width:100%;height:46px}
+.t strong{display:block;padding:8px 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t small{display:block;padding:0 12px 9px;font-size:14px;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tre .t strong{font-weight:400;padding-bottom:8px;font-size:15px}.tre{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tre canvas{height:28px}
+.tav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tav button{width:50px;height:50px;border-radius:13px;box-shadow:inset 0 0 0 1px #ffffff2e;font-size:26px;line-height:1;color:var(--tenue)}
+.tav button[aria-pressed=true]{box-shadow:0 0 0 3px var(--muro),0 0 0 5px var(--testo)}
+.campo{position:relative;height:180px;border-radius:14px;touch-action:none;background:linear-gradient(#fff0,#fff),linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.campo i{position:absolute;width:32px;height:32px;margin:-16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0008,0 2px 8px #0008;pointer-events:none}
+.b{min-height:46px;padding:0 18px;border-radius:12px;background:var(--alto)}
+.b:active{background:var(--bordo)}
+.b.p{background:var(--testo);color:#0c1212;font-weight:700}.b.p:disabled{opacity:.5}
+.b[aria-pressed=true]{box-shadow:0 0 0 2px var(--rosso)}
+.fila{display:flex;flex-wrap:wrap;gap:10px}
+.nota{color:var(--tenue);font-size:15px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px}
+.sw input{appearance:none;width:50px;height:30px;border-radius:15px;background:var(--bordo);position:relative;flex:none;transition:background-color .15s}
+.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--testo);transition:transform .15s}
+.sw input:checked{background:var(--rosso)}.sw input:checked::after{transform:translateX(20px)}
+.numeri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 6px}
+.numeri div{min-width:0}.numeri span{display:block;font-size:14px;color:var(--tenue)}.numeri b{font-size:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pezzo{border-radius:14px;background:var(--piano);box-shadow:0 0 0 1px var(--bordo);padding:4px 14px 6px;margin-bottom:10px}
+.pezzo.no .curs{opacity:.4}
+.pezzo strong{overflow-wrap:anywhere;min-width:0}
+#abb{flex:1;overflow-y:auto;padding:36px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+#abb svg{width:130px;height:140px;overflow:visible;filter:drop-shadow(0 0 16px #ff1428bb)}#abb path{fill:#ff2a3e;stroke:#ff8088;stroke-width:6}
+#abb p{max-width:34ch;color:#c6d3d0}
+#abb input{width:min(300px,100%);height:60px;text-align:center;font-size:27px;letter-spacing:.08em;text-transform:uppercase;border-radius:14px;border:1px solid var(--bordo);background:var(--piano);user-select:text;-webkit-user-select:text}
+#abb .b{width:min(300px,100%)}
+#abbE{min-height:46px;color:#ffb4ba!important}
+#agg{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#12402f;border-radius:12px;padding:10px 10px 10px 14px;margin-bottom:14px}
+.toast{position:fixed;left:16px;right:16px;bottom:86px;margin:auto;max-width:max-content;background:var(--testo);color:#0c1212;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.si{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="abb" hidden>
+  <svg viewBox="60 40 880 920" aria-hidden="true"><path fill-rule="evenodd" d="@SEGNO@"/></svg>
+  <h1>Collega DOKU</h1>
+  <p>Sul PC apri DOKU, premi Telefono in alto e poi Collega un telefono. Scrivi qui il codice che compare.</p>
+  <input id="cod" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codice" placeholder="XXXXX-XXXXX">
+  <button class="b p" id="codSi">Collega</button>
+  <p id="abbE" role="status"></p>
+</div>
+<div id="app" style="display:contents" hidden>
+<header class="testa" id="testa">
+  <canvas id="luce"></canvas>
+  <div class="dentro">
+    <button id="potere"><svg viewBox="60 40 880 920" aria-hidden="true"><path fill-rule="evenodd" d="@SEGNO@"/></svg></button>
+    <div class="chi"><h1 id="nome">DOKU</h1><p id="filo" role="status"><i></i><span id="filoT"></span></p></div>
+    <label class="curs"><span>Luminosità <b id="lumV"></b></span><input type="range" id="lum" min="5" max="100"></label>
+  </div>
+</header>
+<main>
+  <div id="agg" hidden><span>C'è una versione nuova dell'app.</span><button class="b p" id="aggSi">Scarica</button></div>
+  <section id="p-scene"><h2 id="mieT">Salvate da te</h2><div class="due" id="mie"></div><h2>Pronte</h2><div class="due" id="pronte"></div></section>
+  <section id="p-colori" hidden>
+    <h2>Colori</h2><p class="nota" id="colA" style="margin-bottom:10px"></p><div class="tav" id="tav"></div><div class="campo" id="campo"><i id="punto"></i></div>
+    <button class="b" id="togli" style="margin-top:12px">Togli questo colore</button>
+    <h2>Movimento</h2><label class="curs" id="velB"><span>Velocità <b id="velV"></b></span><input type="range" id="vel" min="0" max="100"></label><div class="tre" id="mov"></div>
+  </section>
+  <section id="p-musica" hidden>
+    <h2>Le luci a tempo di musica</h2><p class="nota">Ascoltano quello che suona sul PC.</p>
+    <button class="b p" id="muSi" style="width:100%;margin:14px 0 4px"></button>
+    <h2>Effetto</h2><div class="fila" id="muE"></div>
+    <h2>Regolazioni</h2><label class="curs"><span>Sensibilità <b id="muSV"></b></span><input type="range" id="muS" min="30" max="200"></label>
+    <h2>Giochi</h2><label class="sw">Le luci seguono CS2<input type="checkbox" id="cs2"></label><label class="sw">Le luci seguono GTA VI<input type="checkbox" id="gta"></label>
+  </section>
+  <section id="p-pc" hidden>
+    <h2>Il PC adesso</h2><div class="numeri"><div><span>Processore</span><b id="nC"></b></div><div><span>Pompa</span><b id="nP"></b></div><div><span>Ventole</span><b id="nV"></b></div></div>
+    <p class="nota" id="nN"></p>
+    <div id="veB"><h2>Velocità delle ventole</h2><div class="fila" id="ve"></div></div>
+    <div id="scB"><h2>Schermo del dissipatore</h2><label class="sw">Lo comanda DOKU<input type="checkbox" id="scA"></label>
+      <div id="scR"><label class="curs"><span>Luminosità dello schermo <b id="scLV"></b></span><input type="range" id="scL" min="5" max="100"></label><label class="sw">In partita mostra il gioco<input type="checkbox" id="scG"></label><h2>Sfondo</h2><div class="fila" id="scS"></div></div></div>
+  </section>
+  <section id="p-luci" hidden>
+    <h2>Le tue luci</h2><div id="luci"></div>
+    <div class="fila" style="margin-top:16px"><button class="b" id="sinc">Sincronizza le luci</button><button class="b" id="via">Scollega questo telefono</button></div>
+  </section>
+</main>
+<nav role="tablist">
+  <button role="tab" data-p="scene"><svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg>Scene</button>
+  <button role="tab" data-p="colori"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.600 6-11 6-11z"/></svg>Colori</button>
+  <button role="tab" data-p="musica"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>Musica</button>
+  <button role="tab" data-p="pc"><svg viewBox="0 0 24 24"><path d="M12 12c0-6 5-7 6-4s-2 4-6 4c6 0 7 5 4 6s-4-2-4-6c0 6-5 7-6 4s2-4 6-4c-6 0-7-5-4-6s4 2 4 6z"/></svg>PC</button>
+  <button role="tab" data-p="luci"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/></svg>Luci</button>
+</nav>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), css = c => `rgb(${c.map(Math.round).join()})`, hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
+@EFFETTI@
+const MUSICA = @MUSICA@;
+FX.mio = ["Creato da te", 0, 1, "Un effetto fatto a livelli"];
+/* da fuori casa le scene a livelli arrivano senza livelli: l'anteprima mostra i loro colori che scorrono */
+const colore = (s, p, t, i) => s.effetto === "mio" && !s.livelli ? uno("onda", s.colori.length > 1 ? s.colori : [s.colori[0], s.colori[0].map(v => v * .35)], s.velocita * 3, p, t, i) : uno(s.effetto, tavolozza(s), s.velocita, p, t, i);
+
+/* ---- il filo con DOKU ---- */
+const vie = {casa: false, fuori: false}, mio = ponte.chi();
+let S = null, sess = "", coda = new Map(), voli = [], ultimoN = 0, codaT = 0, errore = "", tocco = 0, chiesto = 0, visto = 0, muto = false, pagina = "scene", sel = 0;
+const via = () => vie.casa;
+function spedisci(d) { ponte.manda(via(), JSON.stringify({f: mio, ...d})); }
+function ciao(nuovo) { chiesto = Date.now(); senza ||= chiesto; const d = {f: mio, ip: vie.casa ? [] : JSON.parse(ponte.indirizzi())}; if (nuovo) d.nuovo = true; ponte.manda(false, JSON.stringify(d)); }
+/* Un comando sostituisce quello uguale ancora in coda. Da fuori casa ne parte al massimo uno ogni mezzo secondo: ntfy ne accetta 250 al giorno */
+function chiedi(cosa, v, chiave = cosa) {
+  tocco = Date.now(); if (cosa === "scena" || cosa === "mia") { coda.delete("scena"); coda.delete("mia"); coda.delete("velocita"); }
+  coda.delete(chiave); coda.set(chiave, [cosa, v]); if (!codaT) codaT = setTimeout(parte, via() ? 60 : 500); mostra();
+}
+let trascina = false, dopo = null;           // da fuori casa un cursore manda solo quando lo lasci
+function chiediPiano(...a) { if (via() || !trascina) return chiedi(...a); tocco = Date.now(); dopo = a; mostra(); }
+addEventListener("pointerdown", () => trascina = true, true);
+for (const e of ["pointerup", "pointercancel"]) addEventListener(e, () => { trascina = false; if (dopo) { const a = dopo; dopo = null; chiedi(...a); } }, true);
+addEventListener("touchend", () => { trascina = false; if (dopo) { const a = dopo; dopo = null; chiedi(...a); } }, true);
+function parte() {
+  codaT = 0; if (!coda.size || !sess) return; const c = [...coda.values()]; coda.clear();
+  ultimoN = Math.max(ultimoN + 1, Date.now()); voli.push({n: ultimoN, c, t: Date.now(), giri: 0}); spedisci({s: sess, n: ultimoN, c});
+}
+setInterval(() => {                          // senza risposta riprova, poi si arrende
+  if (document.hidden || !ponte.collegato()) return; const ora = Date.now();
+  const persi = voli.filter(v => ora - v.t > (via() ? 1500 : 5000));
+  if (persi.length) {
+    voli = voli.filter(v => !persi.includes(v)); const giri = Math.max(...persi.map(v => v.giri)) + 1, c = persi.flatMap(v => v.c);
+    if (giri < 3) { ultimoN = Math.max(ultimoN + 1, ora); voli.push({n: ultimoN, c, t: ora, giri}); spedisci({s: sess, n: ultimoN, c, ip: vie.casa ? [] : JSON.parse(ponte.indirizzi())}); }
+    else { muto = true; tocco = 0; if (vera) attesa = JSON.parse(vera); avvisa("Il comando non è arrivato a DOKU"); }
+  }
+  if (!vie.casa && vie.fuori && ora - chiesto > (visto && ora - visto < 70000 ? 60000 : ora - inizio < 30000 ? 6000 : 30000)) ciao();
+  if (vie.fuori && !vie.casa && senza && ora - senza > 8000) muto = true;
+  if (prendi()) mostra(); linea();
+}, 1000);
+let senza = 0, inizio = Date.now(), nuovo = false, attesa = null, vera = "";
+/* mentre tocchi comanda il telefono: lo stato arrivato nel frattempo si prende appena hai finito */
+function prendi() { if (!attesa || S && (voli.length || coda.size || dopo || trascina || Date.now() - tocco < 500)) return false; S = attesa; vera = JSON.stringify(S); attesa = null; return true; }
+window.arriva = (v, j) => {
+  const d = JSON.parse(j); if (!d.stato) return; if (v === "fuori" && vie.casa) return;      // in casa arriva già tutto dal filo diretto
+  sess = d.s; visto = Date.now(); senza = 0; muto = false; errore = "";
+  if (d.f === mio) voli = voli.filter(q => q.n > d.ok);
+  if (coda.size && !codaT) codaT = setTimeout(parte, 60);
+  attesa = d.stato; prendi(); mostra();
+};
+window.statoFilo = (v, si, e) => {
+  if (v === "abbina") { $("abbE").textContent = e === "limite" ? "Troppi tentativi: riprova tra qualche minuto." : "Senza internet non riesco a collegarmi."; return; }
+  if (v === "invio") { errore = e; linea(); return; }
+  if (v) { vie[v] = si; if (v === "fuori") { errore = si ? "" : e; if (si) { ciao(nuovo); nuovo = false; } } if (v === "casa" && !si && vie.fuori) ciao(); }
+  linea();
+};
+function linea() {
+  const su = S && (vie.casa || vie.fuori && !muto && visto), b = document.body.classList; b.toggle("casa", !!vie.casa); b.toggle("fuori", !!(su && !vie.casa)); b.toggle("morto", !su); b.toggle("vuota", !S);
+  $("filoT").textContent = vie.casa ? "Collegato, in casa" : su ? "Collegato, da internet" : errore === "limite" ? "Troppi comandi da fuori casa: riprova più tardi" : errore ? "Il telefono è senza internet" : muto ? "DOKU non risponde: il PC è spento o DOKU è chiuso" : "Cerco DOKU…";
+}
+window.staccato = () => { vie.casa = vie.fuori = false; visto = senza = 0; muto = false; voli = []; inizio = Date.now(); linea(); };
+window.abbinato = () => { nuovo = true; clearTimeout(abbT); $("codSi").disabled = false; $("codSi").textContent = "Collega"; $("cod").blur(); inizio = Date.now(); vista(); avvisa("Telefono collegato"); };
+window.indietro = () => { if (pagina !== "scene" && ponte.collegato()) { vai("scene"); return true; } return false; };
+let toT; function avvisa(t) { $("toast").textContent = t; $("toast").classList.add("si"); clearTimeout(toT); toT = setTimeout(() => $("toast").classList.remove("si"), 3200); }
+
+/* ---- collegare ---- */
+let abbT;
+$("cod").oninput = e => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10); e.target.value = v.length > 5 ? v.slice(0, 5) + "-" + v.slice(5) : v; $("abbE").textContent = ""; };
+$("cod").onkeydown = e => { if (e.key === "Enter") $("codSi").click(); };
+$("codSi").onclick = () => {
+  if ($("cod").value.replace("-", "").length < 10) { $("abbE").textContent = "Il codice ha 10 tra lettere e numeri."; return; }
+  $("codSi").disabled = true; $("codSi").textContent = "Mi collego…"; $("abbE").textContent = ""; ponte.abbina($("cod").value);
+  clearTimeout(abbT); abbT = setTimeout(() => { ponte.smetti(); $("codSi").disabled = false; $("codSi").textContent = "Collega"; $("abbE").textContent = "DOKU non ha risposto. Controlla il codice e che sul PC la finestra Telefono sia ancora aperta: il codice vale 10 minuti."; }, 20000);
+};
+let sicuro = 0;
+$("via").onclick = () => { if (Date.now() - sicuro > 4000) { sicuro = Date.now(); $("via").textContent = "Tocca ancora per confermare"; setTimeout(() => $("via").textContent = "Scollega questo telefono", 4000); return; } ponte.scollega(); S = null; sess = ""; $("cod").value = ""; pagina = "scene"; vista(); };
+function vista() { const c = ponte.collegato(); $("abb").hidden = c; $("app").hidden = !c; linea(); if (c) mostra(); }
+
+/* ---- disegno ---- */
+let viste = [], ultimo = 0; const calmo = matchMedia("(prefers-reduced-motion:reduce)");
+function anteprima(cv, s, t) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = 32; g.clearRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) { g.fillStyle = css(colore(s, i / (n - 1), t, i).map(v => Math.min(255, v) * Math.max(.3, s.forza ?? 1))); g.globalAlpha = .55; g.fillRect(i * W / n, 0, W / n + 1, H); g.globalAlpha = 1; g.fillRect(i * W / n, H - 6, W / n + 1, 6); }
+  const v = g.createLinearGradient(0, 0, 0, H - 6); v.addColorStop(0, "#131c1ce6"); v.addColorStop(1, "#131c1c00"); g.fillStyle = v; g.fillRect(0, 0, W, H - 6);
+}
+function giro(ms) {
+  requestAnimationFrame(giro); if (!S || document.hidden || ms - ultimo < 40 || !ponte.collegato()) return; ultimo = ms;
+  const cv = $("luce"), d = devicePixelRatio, W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d), g = cv.getContext("2d"), t = calmo.matches ? .4 : ms / 1000, N = 28, k = S.acceso ? .35 + .65 * S.luminosita : 0;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  g.fillStyle = "#0c1212"; g.fillRect(0, 0, W, H); const s = S.musica.attiva ? {effetto: "centro", colori: S.musica.colori, velocita: 1, forza: 1} : S.scena, q = Array.from({length: N}, (_, i) => colore(s, i / (N - 1), t, i).map(v => Math.min(255, v) * k * Math.max(.3, s.forza)));
+  const l = g.createLinearGradient(0, 0, W, 0); q.forEach((c, i) => l.addColorStop(i / (N - 1), css(c))); g.globalAlpha = .6; g.fillStyle = l; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, "#0c1212"); v.addColorStop(.4, "#0c1212f0"); v.addColorStop(.85, "#0c1212a0"); v.addColorStop(1, "#0c121230"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#060a0a"; g.fillRect(0, H - 20 * d, W, 20 * d);
+  q.forEach((c, i) => { const x = (i + .5) * W / N, y = H - 10 * d, a = Math.max(...c); g.fillStyle = "#1c2828"; g.beginPath(); g.arc(x, y, 4 * d, 0, 7); g.fill(); if (a < 6) return; g.fillStyle = `rgba(${c.map(Math.round)},.35)`; g.beginPath(); g.arc(x, y, 7.5 * d, 0, 7); g.fill(); g.fillStyle = css(c.map(z => z + a * .18)); g.beginPath(); g.arc(x, y, 4 * d, 0, 7); g.fill(); });
+  const R = $("app").querySelector("main").getBoundingClientRect(); if (!calmo.matches || !giro.fatto) for (const x of viste) if (x.cv.offsetParent) { const r = x.cv.getBoundingClientRect(); if (r.bottom > R.top && r.top < R.bottom) anteprima(x.cv, x.s(), t); } giro.fatto = calmo.matches;
+}
+function tess(s, testo, clic) { const cv = el("canvas", {width: 128, height: 36}), b = el("button", {className: "t", onclick: clic}, cv, el("strong", {textContent: s().nome})); if (testo) b.append(el("small", {textContent: testo})); viste.push({cv, s}); return b; }
+
+/* ---- comandi ---- */
+const semplice = s => ({nome: s.nome, effetto: s.effetto, colori: s.colori, velocita: s.velocita, forza: s.forza ?? 1});
+function accendi(s) { S.scena = {...semplice(s), ...(s.livelli ? {livelli: s.livelli} : {})}; S.acceso = true; S.musica.attiva = false; }
+function scena(s) { accendi(s); sel = 0; tinta(); chiedi("scena", semplice(s)); }
+function mia(s) { accendi(s); sel = 0; tinta(); chiedi("mia", s.nome); }
+function modifica(d) { const s = {...S.scena, nome: "La tua luce", ...d}; delete s.livelli; if (s.forza < .3) s.forza = 1; accendi(s); chiediPiano("scena", semplice(s)); }
+$("potere").onclick = () => { if (!S || document.body.classList.contains("morto")) return; S.acceso = !S.acceso; chiedi("accendi", S.acceso); };
+$("lum").oninput = e => { S.luminosita = e.target.value / 100; chiediPiano("luminosita", S.luminosita); };
+const daVel = v => Math.round(Math.log(v / .2) / Math.log(15) * 100), aVel = x => +(.2 * 15 ** (x / 100)).toFixed(3);
+$("vel").oninput = e => { S.scena.velocita = aVel(+e.target.value); chiediPiano("velocita", S.scena.velocita); };
+let HS = [0, 1]; const daHS = ([h, s]) => [0, 1, 2].map(i => { const k = (h * 6 + [5, 3, 1][i]) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); });
+function hs(c) { const M = Math.max(...c), m = Math.min(...c), d = M - m; if (!d) return [HS[0], 0]; return [(M === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : M === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) / 6, d / M]; }
+function tinta() { HS = hs(S.scena.colori[sel] || S.scena.colori[0]); }
+const campo = e => { const r = $("campo").getBoundingClientRect(), l = v => Math.max(0, Math.min(1, v)); HS = [Math.min(.9999, l((e.clientX - r.left) / r.width)), 1 - l((e.clientY - r.top) / r.height)]; const colori = S.scena.colori.map(c => [...c]); colori[sel] = daHS(HS); modifica({colori, ...(FX[S.scena.effetto][1] ? {} : {effetto: "fissa"})}); };
+$("campo").onpointerdown = e => { $("campo").setPointerCapture(e.pointerId); campo(e); }; $("campo").onpointermove = e => { if (e.buttons) campo(e); };
+$("togli").onclick = () => { const colori = S.scena.colori.filter((_, i) => i !== sel); sel = Math.max(0, sel - 1); HS = hs(colori[sel]); modifica({colori}); };
+const spunta = (id, f) => $(id).onchange = e => f(e.target.checked);
+$("muSi").onclick = () => { const si = !(S.musica.attiva && S.acceso); S.musica.attiva = si; if (si) S.acceso = true; chiedi("musica", {attiva: si}, "musica attiva"); };
+$("muS").oninput = e => { S.musica.sensibilita = e.target.value / 100; chiediPiano("musica", {sensibilita: S.musica.sensibilita}, "musica sens"); };
+spunta("cs2", v => { S.cs2 = v; chiedi("cs2", v); }); spunta("gta", v => { S.gta = v; chiedi("gta", v); });
+const schermo = (k, v, piano) => { S.schermo[k] = v; (piano ? chiediPiano : chiedi)("schermo", {[k]: v}, "schermo " + k); };
+spunta("scA", v => schermo("attivo", v)); spunta("scG", v => schermo("cs2", v)); $("scL").oninput = e => schermo("luce", +e.target.value, true);
+$("sinc").onclick = () => { chiedi("sincronizza", true); avvisa("Sincronizzo le luci"); };
+$("aggSi").onclick = () => ponte.scarica();
+function vai(p) { pagina = p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); }
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => vai(b.dataset.p));
+
+/* ---- quello che si vede ---- */
+const chiavi = {}; function seCambia(k, v, f) { const j = JSON.stringify(v); if (chiavi[k] !== j) { chiavi[k] = j; f(); } }
+function curs(i, v) { if (!i.matches(":active")) i.value = v; i.style.setProperty("--p", (i.value - i.min) / (i.max - i.min) * 100 + "%"); }
+const scelte = (box, voci, ora, f) => { seCambia(box, voci, () => $(box).replaceChildren(...voci.map(([k, n]) => { const b = el("button", {className: "b", textContent: n, onclick: () => f(k)}); b.dataset.k = k; return b; }))); [...$(box).children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === String(ora))); };
+function mostra() {
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina));
+  for (const p of ["scene", "colori", "musica", "pc", "luci"]) $("p-" + p).hidden = p !== pagina;
+  linea(); if (!S) return;
+  const s = S.scena, fx = FX[s.effetto] || FX.fissa, mu = S.musica.attiva && S.acceso;
+  $("testa").classList.toggle("su", S.acceso); $("potere").setAttribute("aria-label", S.acceso ? "Spegni le luci" : "Accendi le luci");
+  $("nome").textContent = !S.acceso ? "Luci spente" : S.gioco ? "In partita" : mu ? "Musica" : s.nome; curs($("lum"), Math.round(S.luminosita * 100)); $("lumV").textContent = $("lum").value + "%";
+  $("agg").hidden = !(S.app > ponte.versione());
+  if (pagina === "scene") {
+    $("mieT").hidden = !S.mie.length; seCambia("mie", S.mie, () => { viste = viste.filter(v => !$("mie").contains(v.cv)); $("mie").replaceChildren(...S.mie.map(m => tess(() => m, FX[m.effetto][0], () => mia(m)))); });
+    const su = S.acceso && !S.musica.attiva, sua = S.mie.some(m => m.nome === s.nome);
+    [...$("mie").children].forEach((b, i) => b.setAttribute("aria-pressed", su && S.mie[i].nome === s.nome)); [...$("pronte").children].forEach((b, i) => b.setAttribute("aria-pressed", su && !sua && PRONTE[i].nome === s.nome));
+  }
+  if (pagina === "colori") {
+    const max = fx[1], u = Math.min(max, s.colori.length); if (!trascina) tinta(); sel = Math.min(sel, Math.max(0, u - 1));
+    $("colA").textContent = s.effetto === "mio" ? "Questo effetto ha i colori nei suoi livelli: si cambiano sul PC, in Crea." : !max ? `${fx[0]} usa tutti i colori: toccane uno per tornare a un colore solo.` : max === 1 ? `${fx[0]} usa un colore solo.` : `${fx[0]} ne usa fino a ${max}.`;
+    seCambia("tav", [s.colori, u, max, sel], () => { $("tav").replaceChildren(...s.colori.slice(0, u).map((c, i) => { const b = el("button", {ariaLabel: `Colore ${i + 1}`, onclick: () => { sel = i; tinta(); mostra(); }}); b.style.background = css(c); b.setAttribute("aria-pressed", i === sel); return b; }));
+      if (u && u < max) $("tav").append(el("button", {textContent: "+", ariaLabel: "Aggiungi un colore", onclick: () => { const c = daHS([(HS[0] + .33) % 1, 1]); sel = u; HS = hs(c); modifica({colori: [...S.scena.colori.slice(0, u), c]}); }})); });
+    $("togli").hidden = u < 2; $("punto").style.cssText = `left:${HS[0] * 100}%;top:${(1 - HS[1]) * 100}%;background:${css(daHS(HS))}`;
+    $("velB").hidden = !fx[2]; curs($("vel"), daVel(s.velocita)); const v = +$("vel").value; $("velV").textContent = v < 38 ? "lenta" : v < 70 ? "normale" : "veloce";
+    [...$("mov").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === s.effetto));
+  }
+  if (pagina === "musica") {
+    $("muSi").textContent = mu ? "Ferma la musica" : "Accendi la musica"; $("muSi").className = mu ? "b" : "b p"; curs($("muS"), Math.round(S.musica.sensibilita * 100)); const v = S.musica.sensibilita; $("muSV").textContent = v < .8 ? "bassa" : v > 1.3 ? "alta" : "normale";
+    scelte("muE", MUSICA, S.musica.effetto, k => { S.musica.effetto = k; S.musica.attiva = S.acceso = true; chiedi("musica", {effetto: k, attiva: true}, "musica attiva"); }); $("cs2").checked = S.cs2; $("gta").checked = S.gta;
+  }
+  if (pagina === "pc") {
+    const g = S.giri, n = (v, u) => v || v === 0 ? v.toLocaleString("it") + u : "–"; $("nC").textContent = n(g.cpu, " °C"); $("nP").textContent = n(g.pompa, " rpm"); $("nV").textContent = n(g.ventole, " rpm");
+    $("nN").textContent = !g.pronto ? "Per vederli, sul PC apri Schermo e premi Leggi i giri." : g.profili ? "" : "Per cambiare le ventole, sul PC apri Schermo e premi Aggiorna il lettore.";
+    $("veB").hidden = !g.profili; scelte("ve", [[1, "Silenzioso"], [0, "Standard"], [2, "Turbo"], [3, "Massima"], [4, "Personalizzato"]], S.schermo.profilo, k => schermo("profilo", k));
+    const c = S.schermo; $("scB").hidden = !c.trovato; $("scA").checked = c.attivo; $("scR").hidden = !c.attivo; curs($("scL"), c.luce); $("scLV").textContent = $("scL").value + "%"; $("scG").checked = c.cs2;
+    scelte("scS", [["scena", "DOKU al neon"], ...c.miei.map(m => [m.file, m.nome]), ...Array.from({length: c.fabbrica}, (_, i) => [`RYUO_IV_HW_Info_0${i + 1}.mp4`, `ASUS ${i + 1}`])], c.sfondo, k => schermo("sfondo", k));
+  }
+  if (pagina === "luci") {
+    seCambia("luci", S.luci.map(l => l.id), () => $("luci").replaceChildren(...(S.luci.length ? S.luci.map(({id}) => {
+      const t = () => S.luci.find(l => l.id === id), a = el("input", {type: "checkbox", onchange: e => { t().attiva = e.target.checked; chiedi("luce", {id, attiva: t().attiva}, "attiva " + id); }}), i = el("input", {type: "range", min: 5, max: 100, oninput: e => { t().luminosita = e.target.value / 100; chiediPiano("luce", {id, luminosita: t().luminosita}, "forza " + id); }}), b = el("b");
+      const r = el("div", {className: "pezzo"}, el("label", {className: "sw"}, el("strong", {textContent: t().nome}), a), el("label", {className: "curs"}, el("span", {}, "Luminosità ", b), i)); r.agg = () => { const l = t(); if (!l) return; a.checked = l.attiva; curs(i, Math.round(l.luminosita * 100)); b.textContent = i.value + "%"; r.classList.toggle("no", !l.attiva); }; return r; }) : [el("p", {className: "nota", textContent: "Nessuna luce trovata. Sul PC apri Le tue luci e premi Cerca di nuovo."})])));
+    [...$("luci").children].forEach(r => r.agg && r.agg());
+  }
+}
+$("pronte").append(...PRONTE.map(s => tess(() => s, s.desc, () => scena(s))));
+$("mov").append(...Object.keys(FX).filter(k => k !== "mio").map(k => { const b = tess(() => ({nome: FX[k][0], effetto: k, colori: S ? S.scena.colori : [[255, 32, 54]], velocita: 1}), "", () => modifica({effetto: k})); b.dataset.k = k; return b; }));
+vista(); requestAnimationFrame(giro); ponte.pronto();
+</script>
+</body>
+</html>

@@ -73,7 +73,20 @@ dialog.vetro{background:#0e1717b0;backdrop-filter:blur(20px) saturate(1.7);borde
 dialog.vetro p,dialog.vetro small{color:#c3d1ce}
 @media(prefers-reduced-transparency:reduce){.vetro,dialog.vetro{background:var(--piano);backdrop-filter:none!important}.primo.vetro,#aggOra.vetro{background:var(--testo);color:#0c1212;text-shadow:none}}
 #aggV{color:var(--tenue);font-size:14px;align-self:center}
-.azioni{display:flex;gap:8px;margin-left:auto}
+.azioni{display:flex;flex:1;gap:8px}
+.schede #aggCerca{margin-right:auto;height:48px;border-radius:16px;background:#0b6480;color:#fff}
+.schede #aggCerca:hover{background:#0e7a9b}.schede #aggCerca:disabled{opacity:.75}
+.fianco .schede #aggCerca{flex:none;margin:0;height:36px;border-radius:9px;font-size:14px;padding:0 10px}
+.luce .schede #aggCerca{border-radius:4px}
+.tq{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;margin-top:16px}
+.tq svg{display:block;width:150px;height:150px;background:#fff;border-radius:8px;padding:10px}
+.tq p{margin-top:6px}.tq strong{font-weight:600}
+#telCod{font-size:38px;font-weight:600;letter-spacing:.06em;color:var(--testo);text-align:center;margin:16px 0 4px;user-select:text;font-variant-numeric:tabular-nums}
+#tel .scelta{flex-wrap:wrap}#telStato{color:var(--testo)!important;margin-top:16px}
+#telLink{user-select:text;overflow-wrap:anywhere;font-size:13px}
+#pezzi{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));margin-bottom:16px}
+#pezzi .tess canvas{height:auto;aspect-ratio:120/64}#pezzi .tess.no{opacity:.55}#pezzi .tess>button:first-child{height:100%}#pezzi .tess small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aperto{margin-bottom:22px}#aperto .riga{border-bottom:0}
 dialog{margin:auto;width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;border:1px solid var(--bordo);border-radius:14px;background:var(--piano);color:var(--testo)}
 dialog::backdrop{background:#060a0a8c}
 #premio{text-align:center}#premio .scelta{justify-content:center}#pmE{font-size:72px;line-height:1.2}
@@ -300,8 +313,9 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .inizio{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
 
 /* ---- aspetto: menu di lato e stile Luce ---- */
-#aspApri{height:28px;margin-right:8px;padding:0 12px;border-radius:8px;color:var(--tenue);font-size:14px;app-region:no-drag;-webkit-app-region:no-drag}
-#aspApri:hover{background:#ffffff1a;color:var(--testo)}
+#aspApri,#telApri{height:28px;margin-right:8px;padding:0 12px;border-radius:8px;color:var(--tenue);font-size:14px;app-region:no-drag;-webkit-app-region:no-drag}
+#telApri{margin-right:0}
+#aspApri:hover,#telApri:hover{background:#ffffff1a;color:var(--testo)}
 .quadri{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0 20px}
 .quadri.due2{grid-template-columns:repeat(2,1fr);margin-bottom:0}
 .quadri button{display:flex;flex-direction:column;justify-content:flex-start;padding:10px;border-radius:12px;background:#ffffff0d;box-shadow:inset 0 0 0 1px var(--bordo);text-align:left}
@@ -330,7 +344,7 @@ body.fianco.destra{grid-template:"main par" auto "main sch" minmax(0,1fr)/minmax
 .fianco.destra .schede{padding:14px 12px 14px 28px}
 .fianco nav,.luce.fianco nav.vetro{flex-direction:column;gap:2px;padding:0;background:none;box-shadow:none;backdrop-filter:none!important}
 .fianco nav button{flex:none;height:37px;padding:0 12px;border-radius:9px;text-align:left;font-size:16px}
-.fianco .azioni{flex-direction:column;margin:auto 0 0;gap:6px}
+.fianco .azioni{flex:none;flex-direction:column;margin:auto 0 0;gap:6px}
 .fianco .schede .sec.vetro{height:36px;border-radius:9px;font-size:14px;padding:0 10px;backdrop-filter:none!important}
 .fianco main{grid-area:main;margin-top:36px;padding-top:14px;-webkit-mask-image:none;mask-image:none;scroll-padding-top:14px}
 .fianco.attesa .schede,.fianco.attesa main{transform:translateX(-22px)}
@@ -383,6 +397,7 @@ main>section{container-type:inline-size}
   <canvas id="luce"></canvas>
   <div class="barra">
     <span class="stato" id="stato" role="status"></span>
+    <button id="telApri" title="Comanda DOKU dal telefono, anche fuori casa">Telefono</button>
     <button id="aspApri" title="Cambia la posizione del menu e lo stile di DOKU">Aspetto</button>
     <button id="aggOra" hidden title="DOKU si chiude, si aggiorna e si riapre da solo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8.5M4.5 6.8L8 10.3l3.5-3.5M2 11.5v3h12v-3"/></svg><span>Aggiornamento disponibile</span></button>
     <div class="fin">
@@ -418,10 +433,20 @@ main>section{container-type:inline-size}
   <button role="tab" data-p="mappa">Mappa</button>
 </nav>
 <div class="azioni">
+  <button class="sec" id="aggCerca">Cerca aggiornamenti</button>
   <button class="sec" id="sincro" title="Riprende il comando di tutte le luci e le fa ripartire insieme">Sincronizza le luci</button>
   <button class="sec" id="libera" title="Chiude iCUE, Synapse, CAM e gli altri programmi che si riprendono i colori">Chiudi gli altri programmi LED</button>
 </div>
 </div>
+<dialog id="tel" aria-labelledby="telT">
+  <h2 id="telT">DOKU sul telefono</h2>
+  <p>Comandi luci, musica e ventole da un telefono Android, in casa e fuori. Il PC deve essere acceso con DOKU aperto.</p>
+  <div class="tq"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="Codice QR per scaricare l'app"><path d="M2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM25 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM31 2h1v1h-1zM32 2h1v1h-1zM33 2h1v1h-1zM34 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM28 3h1v1h-1zM34 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM16 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM32 4h1v1h-1zM34 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM19 5h1v1h-1zM21 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM31 5h1v1h-1zM32 5h1v1h-1zM34 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM15 6h1v1h-1zM17 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM25 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM34 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM20 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM34 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM31 8h1v1h-1zM32 8h1v1h-1zM33 8h1v1h-1zM34 8h1v1h-1zM14 9h1v1h-1zM18 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM19 10h1v1h-1zM21 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM29 10h1v1h-1zM31 10h1v1h-1zM33 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM32 11h1v1h-1zM33 11h1v1h-1zM34 11h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM22 12h1v1h-1zM29 12h1v1h-1zM30 12h1v1h-1zM31 12h1v1h-1zM33 12h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM6 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM30 13h1v1h-1zM32 13h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM27 14h1v1h-1zM29 14h1v1h-1zM30 14h1v1h-1zM31 14h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM12 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM28 15h1v1h-1zM29 15h1v1h-1zM33 15h1v1h-1zM34 15h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM29 16h1v1h-1zM30 16h1v1h-1zM33 16h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM18 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM27 17h1v1h-1zM28 17h1v1h-1zM29 17h1v1h-1zM32 17h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM10 18h1v1h-1zM12 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM19 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM27 18h1v1h-1zM29 18h1v1h-1zM30 18h1v1h-1zM33 18h1v1h-1zM2 19h1v1h-1zM6 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM15 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM28 19h1v1h-1zM31 19h1v1h-1zM33 19h1v1h-1zM34 19h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM23 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM31 20h1v1h-1zM33 20h1v1h-1zM4 21h1v1h-1zM5 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM32 21h1v1h-1zM7 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM13 22h1v1h-1zM19 22h1v1h-1zM22 22h1v1h-1zM30 22h1v1h-1zM33 22h1v1h-1zM2 23h1v1h-1zM3 23h1v1h-1zM4 23h1v1h-1zM5 23h1v1h-1zM7 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM25 23h1v1h-1zM28 23h1v1h-1zM31 23h1v1h-1zM33 23h1v1h-1zM34 23h1v1h-1zM2 24h1v1h-1zM4 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM17 24h1v1h-1zM22 24h1v1h-1zM24 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM29 24h1v1h-1zM31 24h1v1h-1zM33 24h1v1h-1zM2 25h1v1h-1zM5 25h1v1h-1zM7 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM29 25h1v1h-1zM30 25h1v1h-1zM31 25h1v1h-1zM32 25h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM10 26h1v1h-1zM11 26h1v1h-1zM14 26h1v1h-1zM16 26h1v1h-1zM19 26h1v1h-1zM21 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM29 26h1v1h-1zM30 26h1v1h-1zM34 26h1v1h-1zM10 27h1v1h-1zM11 27h1v1h-1zM12 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM21 27h1v1h-1zM23 27h1v1h-1zM26 27h1v1h-1zM30 27h1v1h-1zM31 27h1v1h-1zM32 27h1v1h-1zM34 27h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM7 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM11 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM17 28h1v1h-1zM18 28h1v1h-1zM22 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM28 28h1v1h-1zM30 28h1v1h-1zM31 28h1v1h-1zM33 28h1v1h-1zM2 29h1v1h-1zM8 29h1v1h-1zM12 29h1v1h-1zM13 29h1v1h-1zM16 29h1v1h-1zM18 29h1v1h-1zM20 29h1v1h-1zM22 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1zM26 29h1v1h-1zM30 29h1v1h-1zM31 29h1v1h-1zM32 29h1v1h-1zM2 30h1v1h-1zM4 30h1v1h-1zM5 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM11 30h1v1h-1zM13 30h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM23 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM28 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM2 31h1v1h-1zM4 31h1v1h-1zM5 31h1v1h-1zM6 31h1v1h-1zM8 31h1v1h-1zM10 31h1v1h-1zM11 31h1v1h-1zM14 31h1v1h-1zM15 31h1v1h-1zM16 31h1v1h-1zM18 31h1v1h-1zM20 31h1v1h-1zM22 31h1v1h-1zM26 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM30 31h1v1h-1zM2 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM10 32h1v1h-1zM11 32h1v1h-1zM15 32h1v1h-1zM16 32h1v1h-1zM17 32h1v1h-1zM22 32h1v1h-1zM24 32h1v1h-1zM27 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1zM32 32h1v1h-1zM33 32h1v1h-1zM2 33h1v1h-1zM8 33h1v1h-1zM10 33h1v1h-1zM11 33h1v1h-1zM14 33h1v1h-1zM15 33h1v1h-1zM18 33h1v1h-1zM21 33h1v1h-1zM23 33h1v1h-1zM24 33h1v1h-1zM27 33h1v1h-1zM29 33h1v1h-1zM31 33h1v1h-1zM32 33h1v1h-1zM2 34h1v1h-1zM3 34h1v1h-1zM4 34h1v1h-1zM5 34h1v1h-1zM6 34h1v1h-1zM7 34h1v1h-1zM8 34h1v1h-1zM10 34h1v1h-1zM11 34h1v1h-1zM12 34h1v1h-1zM14 34h1v1h-1zM16 34h1v1h-1zM17 34h1v1h-1zM19 34h1v1h-1zM21 34h1v1h-1zM23 34h1v1h-1zM24 34h1v1h-1zM25 34h1v1h-1zM26 34h1v1h-1zM31 34h1v1h-1zM33 34h1v1h-1z"/></svg>
+    <div><strong>1. Installa l'app</strong><p>Inquadra il codice con la fotocamera del telefono e apri il file scaricato. Non viene dal Play Store, quindi Android ti chiede se consentire l'installazione.</p></div></div>
+  <div style="margin-top:16px"><strong style="font-weight:600">2. Collegala a DOKU</strong><p id="telP"></p><p id="telCod" hidden></p></div>
+  <p id="telStato" role="status"></p>
+  <div class="scelta"><button class="sec" id="telVia">Scollega i telefoni</button><button class="sec" id="telNo">Chiudi</button><button class="primo" id="telSi"></button></div>
+</dialog>
 <dialog id="asp" aria-labelledby="asT">
   <h2 id="asT">Aspetto di DOKU</h2>
   <h3>Menu</h3>
@@ -602,9 +627,12 @@ main>section{container-type:inline-size}
   <section id="p-luci" hidden>
     <p class="dirmappa" id="dirMappa" hidden>La direzione delle animazioni adesso la decide la Mappa. <button class="sec" id="vaiMappa">Apri la Mappa</button></p>
     <div id="avvisi"></div>
-    <div id="lista"></div>
-    <div id="mouse"></div>
-    <div id="tuya"></div>
+    <div class="griglia" id="pezzi" role="group" aria-label="Le tue luci"></div>
+    <div id="aperto">
+      <div id="lista"></div>
+      <div id="mouse"></div>
+      <div id="tuya"></div>
+    </div>
     <div class="fondo">
       <button class="sec" id="cerca">Cerca di nuovo</button>
       <button class="sec" id="permesso" title="Windows chiede il permesso una volta sola, poi la RAM parte con DOKU">Attiva anche la RAM</button>
@@ -615,7 +643,7 @@ main>section{container-type:inline-size}
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
     <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
     <label class="sw"><input type="checkbox" id="aggAuto">Aggiornamenti automatici</label>
-    <div class="fondo"><p id="aggV"></p><button class="sec" id="aggCerca">Cerca aggiornamenti</button><button class="sec" id="noApri">Novità</button></div>
+    <div class="fondo"><p id="aggV"></p><button class="sec" id="noApri">Novità</button></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
@@ -922,6 +950,7 @@ function mostra() {
       : (() => { const d = el("div", {className: "vuoto"}, el("h2", {textContent: "Nessuna luce trovata"})), ul = el("ul"); ul.append(el("li", {textContent: "Luci del PC: chiudi i programmi delle marche (iCUE, Synapse, CAM…) e premi Cerca di nuovo."}), el("li", {textContent: "Govee: nell'app Govee Home apri la luce, poi Impostazioni, e accendi Controllo LAN."}), el("li", {textContent: "RAM e alcune schede madri: premi Attiva anche la RAM e poi Sì quando Windows chiede il permesso."})); d.append(ul); return d; })()])));
     S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r && r.agg) r.agg(l); });
     $("lista").querySelectorAll(".ang").forEach(a => { a.inert = !!S.mappa; a.style.opacity = S.mappa ? .35 : ""; });
+    vediPezzi();
     $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram && S.ram_auto; $("ramVia").hidden = !S.ram_auto; $("ramVia").disabled = S.cercando; $("permesso").textContent = S.ram_auto ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
     $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
     $("chiusura").checked = S.alla_chiusura === "spegni";
@@ -977,6 +1006,46 @@ function rigaLuce(l) {
   const pl = l.punti && puntiLuce(l, imposta); if (pl) r.append(pl);
   r.agg = x => { if (pl) pl.agg(x.punti); cursore(lum, Math.round(x.luminosita * 100)); b.textContent = lum.value + "%"; att.checked = x.attiva; girato(x.angolo); r.classList.toggle("spenta", !x.attiva); };
   return r;
+}
+
+/* Un riquadro per pezzo, disegnato coi colori che ha adesso. Premendolo si aprono sotto le sue regolazioni */
+let aperta = "";
+const PEZZI = {madre: "Scheda madre", gpu: "Scheda video", ram: "RAM", tastiera: "Tastiera", mouse: "Mouse", cuffie: "Cuffie", dissipatore: "Dissipatore", rete: "Striscia Wi-Fi", tuya: "Strisce Tuya", altro: ""};
+const tipoPezzo = l => l.pezzo ? l.pezzo : l.tipo === "Wi-Fi" ? "rete" : /pelta|headset|cuffi/i.test(l.nome) ? "cuffie" : /mouse/i.test(l.nome) ? "mouse" : /ryuo|ryujin|kraken|cooler|dissipatore/i.test(l.nome) ? "dissipatore" : l.prese.length || /motherboard|scheda madre|aura/i.test(l.nome) ? "madre" : l.righe || /keyboard|tastiera|streak/i.test(l.nome) ? "tastiera" : "altro";
+function lampade(t, n) {                       /* [x, y, larga, alta, posto nella scena] su un piano di 120 x 64; t = sagoma del pezzo */
+  const v = [], giro = (cx, cy, r, k) => { for (let i = 0; i < k; i++) { const a = i / k * 6.2832, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a); v.push([x - 1.5, y - 1.5, 3, 3, x / 120]); } };
+  if (t === "tastiera") for (let r = 0; r < 4; r++) for (let i = 0; i < 14; i++) v.push([12.5 + i * 6.8, 18 + r * 7.4, 5, 5, (12 + i * 6.8) / 120]);
+  else if (t === "mouse") v.push([57, 15, 6, 13, .5]);
+  else if (t === "gpu") [30, 60, 90].forEach(x => giro(x, 32, 10, 14));
+  else if (t === "ram") { const k = Math.min(4, Math.max(2, n)); for (let i = 0; i < k; i++) for (let r = 0; r < 8; r++) v.push([60 + (i - (k - 1) / 2) * 15 - 3.5, 9 + r * 5.8, 7, 5, r / 7]); }
+  else if (t === "madre") { for (let i = 0; i < 8; i++) v.push([82, 9 + i * 6, 3, 4.5, i / 7]); for (let i = 0; i < 6; i++) v.push([38 + i * 7, 53, 5, 3, i / 7]); }
+  else if (t === "cuffie") { for (const x of [36, 77]) for (let r = 0; r < 4; r++) v.push([x, 34 + r * 5, 7, 4, x / 120]); }
+  else if (t === "dissipatore") giro(60, 32, 22, 26);
+  else for (let i = 0; i < 20; i++) v.push([7 + i * 5.4, 30 + (t === "altro" ? 0 : 9 * Math.sin(i / 3)), 4, 4, i / 19]);
+  return v;
+}
+function disegnaPezzo(cv, t, n, su) {
+  if (!cv.clientWidth) return;
+  const d = devicePixelRatio || 1, W = Math.round(cv.clientWidth * d), k = W / 120, H = Math.round(64 * k), g = cv.getContext("2d"), o = im.data;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.lam = null; }
+  cv.lam ??= lampade(t, n); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = "#080d0d"; g.fillRect(0, 0, 120, 64); g.strokeStyle = "#ffffff30"; g.lineWidth = .8;
+  const s = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.stroke(); };
+  if (t === "tastiera") s(8, 13.500, 104, 37, 4); else if (t === "mouse") s(43, 7, 34, 50, 17); else if (t === "gpu") s(8, 14, 104, 36, 4); else if (t === "madre") { s(33, 5, 54, 54, 3); s(48, 15, 16, 16, 1.500); s(40, 40, 30, 4, 1); } else if (t === "cuffie") { g.beginPath(); g.arc(60, 32, 22, 3.14, 0); g.stroke(); s(33, 30, 13, 26, 5); s(74, 30, 13, 26, 5); } else if (t === "dissipatore") { g.beginPath(); g.arc(60, 32, 27, 0, 7); g.stroke(); s(50, 24, 20, 16, 2); }
+  for (const [x, y, w, h, p] of cv.lam) { const i = Math.round(p * (N - 1)) * 4, c = su ? [o[i], o[i + 1], o[i + 2]] : [40, 52, 52]; if (su) { g.fillStyle = `rgba(${c},.28)`; g.fillRect(x - 1.500, y - 1.500, w + 3, h + 3); g.fillStyle = "#1c2828"; g.fillRect(x, y, w, h); } g.fillStyle = `rgb(${c})`; g.fillRect(x, y, w, h); }
+}
+function vediPezzi() {
+  const v = []; for (const l of S.luci) { const t = tipoPezzo(l), g = t === "ram" && v.find(x => x.t === t); g ? g.luci.push(l.id) : v.push({k: t === "ram" ? t : l.id, t, luci: [l.id], nome: PEZZI[t] || l.nome, sotto: PEZZI[t] ? l.nome : `${l.led} ${l.led === 1 ? "punto luce" : "punti luce"}`}); }
+  for (const x of v) if (x.luci.length > 1) x.sotto = `${x.luci.length} moduli`;
+  if ($("mouse").firstChild) v.push({k: "mouse", t: "mouse", luci: [], nome: "Mouse", sotto: "Fnatic BOLT"});
+  if ($("tuya").firstChild) v.push({k: "tuya", t: "tuya", luci: [], nome: "Strisce Tuya", sotto: "Aggiungi o togli"});
+  if (!v.some(x => x.k === aperta)) aperta = "";
+  seCambia("pezzi", v, () => { viste = viste.filter(x => !$("pezzi").contains(x.cv));
+    $("pezzi").replaceChildren(...v.map(x => { const cv = el("canvas"), b = el("button", {type: "button", onclick: () => { aperta = aperta === x.k ? "" : x.k; mostra(); if (aperta) $("aperto").scrollIntoView({block: "nearest", behavior: calmo.matches ? "auto" : "smooth"}); }}, cv, el("strong", {textContent: x.nome}), el("small", {textContent: x.sotto, title: x.sotto}));
+      b.setAttribute("aria-controls", "aperto"); const d = el("div", {className: "tess"}, b); d.p = x; const accesa = () => !x.luci.length || S.luci.some(l => x.luci.includes(l.id) && l.attiva); d.agg = () => { d.classList.toggle("no", !accesa()); b.setAttribute("aria-pressed", aperta === x.k); b.setAttribute("aria-expanded", aperta === x.k); };
+      cv.disegna = () => disegnaPezzo(cv, x.t, x.luci.length, accesa() && S.acceso); viste.push({cv}); return d; })); giro.fatto = false; });
+  const sua = v.find(x => x.k === aperta); [...$("pezzi").children].forEach(d => d.agg());
+  if (S.luci.length) S.luci.forEach((l, i) => { const r = $("lista").children[i]; if (r) r.hidden = !(sua && sua.luci.includes(l.id)); });
+  $("mouse").hidden = aperta !== "mouse"; $("tuya").hidden = aperta !== "tuya";
 }
 
 /* Mouse Fnatic BOLT: si scrive nella sua memoria, quindi solo quando si preme il pulsante. Le animazioni poi le muove lui */
@@ -1304,6 +1373,19 @@ function vesti() {
   giro.fatto = false;
 }
 for (const [id, k] of [["asMenu", "menu"], ["asStile", "stile"]]) $(id).querySelectorAll("button").forEach(x => x.onclick = () => { S.aspetto = {...S.aspetto, [k]: x.dataset.v}; manda("aspetto", S.aspetto); mostra(); });
+/* ---- telefono: il codice vale dieci minuti, finché la finestra è aperta ---- */
+let telT;
+function vediTel(t) {
+  $("telP").textContent = t.codice ? "Apri l'app e scrivi questo codice. Vale 10 minuti." : t.unito ? "Fatto: il telefono è collegato." : "Premi Collega un telefono: DOKU ti dà un codice da scrivere nell'app.";
+  $("telCod").hidden = !t.codice; $("telCod").textContent = t.codice;
+  $("telStato").textContent = !t.attivo ? "" : t.errore ? "Senza internet il telefono non trova DOKU." : t.codice ? "" : t.casa ? "Un telefono è collegato adesso, dalla rete di casa." : t.visto ? "Un telefono è collegato adesso, da internet." : "Pronto: apri l'app sul telefono quando vuoi.";
+  $("telVia").hidden = !t.attivo; $("telSi").hidden = !!t.codice; $("telSi").textContent = t.attivo ? "Collega un altro telefono" : "Collega un telefono";
+}
+const telChiedi = async f => { try { vediTel(await f()); } catch { toast("Non ci sono riuscito: riprova"); } };
+$("telApri").onclick = () => { telChiedi(() => api.telefono()); $("tel").showModal(); clearInterval(telT); telT = setInterval(() => telChiedi(() => api.telefono()), 1500); };
+$("telSi").onclick = () => telChiedi(() => api.telefono_abbina());
+$("telVia").onclick = () => telChiedi(async () => { const t = await api.telefono_scollega(); toast("Telefoni scollegati: per tornare a usarli serve un codice nuovo"); return t; });
+$("telNo").onclick = () => $("tel").close(); $("tel").onclose = () => { clearInterval(telT); api.telefono_smetti(); };
 $("aspApri").onclick = () => $("asp").showModal(); $("asOk").onclick = () => $("asp").close();
 
 /* ---- Ringrazia il creatore ---- */
@@ -1742,7 +1824,7 @@ $("rivedi").onclick = () => entrata();
 $("acceso").onclick = $("insegna").onclick = () => potenza(!S.acceso);
 $("lum").oninput = e => { S.luminosita = e.target.value / 100; manda("luminosita", S.luminosita); mostra(); };
 $("vel").oninput = e => accendi({...S.scena, velocita: aVel(+e.target.value)}, {tieni: true});
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") { vediMouse(); vediTuya(); } if (pagina === "mappa") vediMappa(); });
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { pagina = b.dataset.p; document.querySelector("main").scrollTop = 0; giro.fatto = false; mostra(); if (pagina === "luci") { vediMouse().then(mostra); vediTuya().then(mostra); } if (pagina === "mappa") vediMappa(); });
 document.querySelector("nav").onkeydown = e => { const t = [...document.querySelectorAll("nav button")], i = t.indexOf(document.activeElement), d = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1}[e.key]; if (d && i >= 0) { e.preventDefault(); const b = t[(i + d + t.length) % t.length]; b.focus(); b.click(); } };
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => api.finestra(b.dataset.f));
 $("sincro").onclick = async () => {
