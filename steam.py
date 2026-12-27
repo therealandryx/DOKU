@@ -86,7 +86,8 @@ class Steam:
         pagina = (self.qui / "ui" / "index.html").read_text("utf-8")
         i = pagina.index("const uno = (() => {")
         effetti = pagina[i:pagina.index("\n})();", i) + 6]
-        return (self.qui / "tema_steam" / "doku.js").read_text("utf-8").replace("/*EFFETTI*/", effetti)
+        t = self.qui / "tema_steam"
+        return (t / "doku.js").read_text("utf-8").replace("/*EFFETTI*/", effetti).replace("/*QUADRI*/", (t / "quadri.js").read_text("utf-8"))
 
     def _prepara(self):
         """Copia il tema. Restituisce se c'è riuscito."""

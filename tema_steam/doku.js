@@ -30,10 +30,20 @@ function tinta(t) {
   }
   fatti.set(t, v); return v;
 }
-const COLORE = /url\((?:"[^"]*"|'[^']*'|[^)]*)\)|rgba?\([^()]*\)|#[0-9a-f]{3,8}\b/gi;
+/* I testi: i grigi restano quelli di Steam, quelli in evidenza prendono la tinta ma sempre chiari abbastanza da leggersi */
+const scritti = new Map();
+function testo(t) {
+  let v = scritti.get(t); if (v !== undefined) return v;
+  v = t; const c = leggi(t);
+  if (c) { const [L, C, H] = oklch(c[0], c[1], c[2]); if (C > .06 && H > 205 && H < 290) v = tinta(t).replace(/oklch\([\d.]+/, "oklch(" + Math.max(L, .74).toFixed(3)); }
+  scritti.set(t, v); return v;
+}
+const SCRITTA = /(?<![\w-])(?:color|fill|caret-color|-webkit-text-fill-color): [^;]+/.source;
+const COLORE = /url\((?:"[^"]*"|'[^']*'|[^)]*)\)|rgba?\([^()]*\)|#[0-9a-f]{3,8}\b/gi, TUTTO = new RegExp(`${SCRITTA}|${COLORE.source}`, "gi");
+const cambia = x => /^url/i.test(x) ? x : /^(color|fill|caret|-webkit)/i.test(x) ? x.replace(COLORE, testo) : tinta(x);
 function regole(lista) {
   for (const r of lista) {
-    if (r.style) { const t = r.style.cssText; if (t.includes("rgb") || t.includes("#")) { const n = t.replace(COLORE, x => x[0] === "u" || x[0] === "U" ? x : tinta(x)); if (n !== t) r.style.cssText = n; } }
+    if (r.style) { const t = r.style.cssText; if (t.includes("rgb") || t.includes("#")) { const n = t.replace(TUTTO, cambia); if (n !== t) r.style.cssText = n; } }
     if (r.cssRules && r.cssRules.length) regole(r.cssRules);
   }
 }
@@ -56,34 +66,49 @@ async function guarda() {
   } catch { /* scritto a metà o tema tolto: si riprova */ }
 }
 
-/* ---- la luce che si muove: gli stessi effetti dei LED, allo stesso istante, stesa sopra alla finestra ----
-   Una riga di 64 punti allargata: dove l'effetto è scuro è trasparente, così le scritte si leggono. Solo nelle finestre grandi di Steam, non nei menu. */
+/* ---- la luce che si muove: gli stessi effetti dei LED, allo stesso istante, sugli sfondi della finestra ----
+   Un quadro di al massimo PUNTI punti allargato, sempre scuro e fuso con "lighten": di ogni punto resta il più chiaro tra Steam e la luce.
+   Così si colorano gli sfondi scuri, mentre scritte e icone, che sono più chiare, restano identiche. Solo nelle finestre grandi, non nei menu. */
 /*EFFETTI*/
-const PUNTI = 64, VELO = .3, FINESTRE = ["MainSteamWindow", "FriendsList", "FriendChatWindow", "Settings", "GameProperties"];
-const calmo = matchMedia("(prefers-reduced-motion: reduce)");
-let tela = null, g = null, riga = null, gira = 0;
+/*QUADRI*/
+const PUNTI = 9000, VELO = .42, TETTO = 38, FONDO = [20, 23, 30], FINESTRE = ["MainSteamWindow", "FriendsList", "FriendChatWindow", "Settings", "GameProperties"];
+const calmo = matchMedia("(prefers-reduced-motion: reduce)"), GRANA = Float32Array.from({length: 4096}, () => Math.random());
+let tela = null, g = null, foto = null, ora3 = null, prima3 = null, gira = 0, cambiato = 0, giro = 0;
 const simuove = () => !!(d && d.muove && d.effetto && !document.hidden && !calmo.matches && FINESTRE.some(f => document.documentElement.classList.contains("MillenniumWindow_" + f)));
 function anima() {
-  clearTimeout(gira); gira = 0;
+  clearTimeout(gira); gira = 0; cambiato = performance.now();
   if (!simuove()) { if (tela) tela.style.opacity = "0"; return; }
   if (!tela || !tela.isConnected) {
-    tela = document.createElement("canvas"); tela.id = "doku-luce"; tela.width = PUNTI; tela.height = 1; tela.setAttribute("aria-hidden", "true");
-    tela.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;opacity:0;transition:opacity .6s";
-    document.body.append(tela); g = tela.getContext("2d"); riga = g.createImageData(PUNTI, 1);
+    tela = document.createElement("canvas"); tela.id = "doku-luce"; tela.setAttribute("aria-hidden", "true"); foto = null;
+    tela.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:lighten;z-index:2147483000;opacity:0;transition:opacity .6s";
+    document.body.append(tela); g = tela.getContext("2d");
   }
   tela.style.opacity = "1"; passo();
 }
+function misura() {      // punti quadrati, quanti ne servono per la forma della finestra
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), k = Math.min(1 / 8, Math.sqrt(PUNTI / (w * h))), W = Math.max(8, Math.round(w * k)), H = Math.max(8, Math.round(h * k));
+  if (foto && foto.width === W && foto.height === H) return;
+  tela.width = W; tela.height = H; foto = g.createImageData(W, H); ora3 = new Float32Array(W * H * 3); prima3 = null;
+}
 function passo() {
   gira = 0; if (!simuove()) return anima();
+  const via = performance.now();
   try {
-    const t = Math.max(0, Date.now() / 1000 - d.inizio), o = riga.data;
-    for (let i = 0; i < PUNTI; i++) {
-      const c = uno(d.effetto, d.tavolozza, d.velocita, i / (PUNTI - 1), t, i), m = Math.min(255, Math.max(c[0], c[1], c[2])), k = m > 0 ? 255 / Math.max(m, c[0], c[1], c[2]) : 0;
-      o[i * 4] = c[0] * k; o[i * 4 + 1] = c[1] * k; o[i * 4 + 2] = c[2] * k; o[i * 4 + 3] = m * VELO * d.forza;
+    misura(); quadro(d.effetto, d.tavolozza, d.velocita, Math.max(0, Date.now() / 1000 - d.inizio), foto.width, foto.height, ora3);
+    const o = foto.data, n = foto.width * foto.height, f = prima3 && via - cambiato < 900 ? .13 : 1; prima3 ??= new Float32Array(ora3); giro = (giro + 1009) & 4095;      // cambio scena: una dissolve nell'altra
+    for (let i = 0; i < n; i++) {
+      const a = i * 3, b = i * 4;
+      const troppo = Math.min(1, 255 / Math.max(1, ora3[a], ora3[a + 1], ora3[a + 2]));      // si abbassa tutto insieme, se no il colore cambia
+      for (let j = 0; j < 3; j++) prima3[a + j] += (ora3[a + j] * troppo - prima3[a + j]) * f;
+      // l = quanto sembra chiara la luce: oltre TETTO si abbassa, se no i testi grigi non si leggono. FONDO è lo sfondo di Steam, aggiunto sotto:
+      // senza, gli aloni deboli resterebbero nascosti. La grana toglie i gradini dalle sfumature
+      const v = VELO * d.forza, R = prima3[a] * v, G = prima3[a + 1] * v, B = prima3[a + 2] * v, l = Math.sqrt(.2126 * R * R + .7152 * G * G + .0722 * B * B), k = v * Math.min(1, TETTO / (l + 1e-6)), p = 1 - Math.exp(-l * .3), z = GRANA[(i + giro) & 4095];
+      for (let j = 0; j < 3; j++) o[b + j] = Math.floor(prima3[a + j] * k + FONDO[j] * p + z);
+      o[b + 3] = 255;
     }
-    g.putImageData(riga, 0, 0);
+    g.putImageData(foto, 0, 0);
   } catch { tela.style.opacity = "0"; return; }                    // un effetto che questo tema non conosce: restano i colori
-  gira = setTimeout(passo, 33);
+  const costo = performance.now() - via; gira = setTimeout(passo, Math.max(33 - costo, costo * 3));      // mai più di un quarto del tempo, su un PC lento va più piano
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { guarda(); anima(); } });
 
