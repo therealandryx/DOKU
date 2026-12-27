@@ -28,6 +28,7 @@ import schermo
 import permesso as perm
 import programmi
 import ram
+import steam
 import tuya
 import livelli
 from effetti import disegna, tavolozza
@@ -46,7 +47,7 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aspetto": {"menu": "alto", "stile": "insegna"}, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "telefono": "", "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
+        "entrata": True, "aspetto": {"menu": "alto", "stile": "insegna"}, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "telefono": "", "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "steam": {"attivo": False, "prima": ""}, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
@@ -241,6 +242,8 @@ class Motore:
         self.giro.start()
         for id in self.imp["tuya"]:
             self._tuya_avvia(id)
+        self.imp["steam"] = steam.pulisci(self.imp["steam"])
+        self.steam = steam.Steam(QUI, self.imp["steam"], self._per_steam, self.salva)
         self.segui = None                                # il mouse Fnatic che va a tempo con le luci
         if self.imp["mouse_segue"] is True:
             self.mouse_segui(True)
@@ -252,6 +255,10 @@ class Motore:
         if not self.imp["posta"]["vista"]:
             self.imp["posta"]["vista"] = True
             self.salva()
+
+    def _per_steam(self):
+        with self.lock:
+            return self.imp["scena"], self.imp["musica"], self.inizio, self.imp["acceso"]
 
     def salva(self):
         """Scrive su disco poco dopo l'ultima modifica, non a ogni passo di un cursore."""
@@ -841,6 +848,7 @@ class Motore:
         if self.segui:
             self.segui.fermare()                         # il mouse torna alla luce che ha salvata
         self.vivo = False
+        self.steam.ferma()
         self.giro.join(1)
         self.posta.ferma()
         self.schermo.chiudi()
@@ -870,7 +878,7 @@ class Motore:
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
                     "entrata": i["entrata"], "aspetto": i["aspetto"], "mappa": i["mappa"]["attiva"], "aggiorna": i["aggiorna"], "gioco": self.gioca(), "gta": self.gta.stato(), "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
-                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "posta": {**self.posta.stato(), "vista": i["posta"]["vista"]}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
+                    "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "steam": self.steam.stato(), "posta": {**self.posta.stato(), "vista": i["posta"]["vista"]}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,
                               **{k: v for k, v in i["dispositivi"].get(l.id, {}).items() if k not in ("prese", "inverti", "punti")}, "angolo": angolo(i["dispositivi"].get(l.id, {}))} for l in self.luci()]}

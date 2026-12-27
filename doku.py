@@ -282,6 +282,14 @@ class Api:
         self._m.imp["aspetto"] = motore_aspetto(dati, self._m.imp["aspetto"])
         self._m.salva()
 
+    # ---------- Steam ----------
+    def steam_usa(self, si):
+        """Il tema di Steam che segue DOKU. Restituisce l'errore, o niente."""
+        return self._m.steam.usa(bool(si))
+
+    def steam_millennium(self):
+        webbrowser.open("https://steambrew.app")
+
     # ---------- CS2 ----------
     def cs2_effetti(self):
         return cs2.anteprime()

@@ -1,0 +1,16 @@
+{
+    "name": "DOKU",
+    "author": "andryx",
+    "description": "Steam prende i colori e le animazioni della scena accesa in DOKU.",
+    "version": "1.0.0",
+    "tags": [
+        "DOKU"
+    ],
+    "UseDefaultPatches": false,
+    "Patches": [
+        {
+            "MatchRegexString": "^(?!SP Overlay|Overlay|notificationtoasts|Steam Big Picture|QuickAccess|MainMenu)",
+            "TargetJs": "doku.js"
+        }
+    ]
+}

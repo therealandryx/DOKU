@@ -640,6 +640,7 @@ main>section{container-type:inline-size}
       <button class="sec" id="guidaApri">Controllo guidato</button>
       <button class="sec" id="rapporto" title="Copia modelli dei pezzi e registro della ricerca, poi apre Discord">Manda il rapporto</button>
     </div>
+    <div class="fondo" id="steam" hidden><label class="sw"><input type="checkbox" id="steamSi">Steam segue DOKU</label><button class="sec" id="steamMill">Scarica Millennium</button><p id="steamT"></p></div>
     <label class="sw"><input type="checkbox" id="chiusura">Spegni le luci quando chiudo DOKU</label>
     <div class="fondo"><label class="sw"><input type="checkbox" id="intro">Animazione all'apertura</label><button class="sec" id="rivedi">Guarda l'animazione</button></div>
     <label class="sw"><input type="checkbox" id="aggAuto">Aggiornamenti automatici</label>
@@ -954,6 +955,9 @@ function mostra() {
     $("cerca").disabled = S.cercando; $("cerca").textContent = S.cercando ? "Cerco…" : "Cerca di nuovo"; $("permesso").hidden = S.ram && S.ram_auto; $("ramVia").hidden = !S.ram_auto; $("ramVia").disabled = S.cercando; $("permesso").textContent = S.ram_auto ? "Riprova con la RAM" : "Attiva anche la RAM"; $("permesso").disabled = S.cercando;
     $("intro").checked = S.entrata; $("aggAuto").checked = S.aggiorna;
     $("chiusura").checked = S.alla_chiusura === "spegni";
+    const st = S.steam; $("steam").hidden = !st.steam && !st.attivo; $("steamSi").checked = st.attivo; $("steamSi").disabled = steamFa || !st.millennium && !st.attivo; $("steamMill").hidden = st.millennium;
+    $("steamT").textContent = st.errore || (st.millennium ? "Colori e animazioni della scena anche in Steam. Mentre giochi le animazioni si fermano."
+      : "Serve Millennium, un programma gratuito che aggiunge i temi a Steam. Non è di Valve: non ci sono conferme che sia sicuro per il VAC, quindi decidi tu. Dopo averlo installato apri Steam una volta e torna qui.");
   }
 }
 /* La freccia indica dove vanno le animazioni: si trascina, si gira con le frecce della tastiera o si scrivono i gradi */
@@ -1852,6 +1856,13 @@ $("prSi").onclick = async () => {
 };
 $("cerca").onclick = () => { S.cercando = true; api.cerca(false); mostra(); };
 $("permesso").onclick = () => { S.cercando = true; api.cerca(true); toast("Windows chiede il permesso: scegli Sì"); mostra(); };
+let steamFa = false;
+$("steamSi").onchange = async e => {
+  const si = e.target.checked; steamFa = e.target.disabled = true; let err;
+  try { err = await api.steam_usa(si); } catch { err = "Non ha funzionato: riprova."; }
+  steamFa = false; S = await api.stato(); mostra(); toast(err || (si ? "Steam si ricarica con i colori di DOKU" : "Steam torna com'era"));
+};
+$("steamMill").onclick = () => api.steam_millennium();
 $("chiusura").onchange = e => { S.alla_chiusura = e.target.checked ? "spegni" : "lascia"; api.alla_chiusura(S.alla_chiusura); };
 $("salva").onsubmit = async e => {
   e.preventDefault(); const nome = $("nuovo").value.trim();
