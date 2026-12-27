@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 LARGA, ALTA = 160, 100
-BASE = {"attiva": False, "angolo": 0, "posti": {}}
+BASE = {"attiva": False, "angolo": 0, "posti": {}, "livelli": {}, "ordine": []}      # livelli: {pezzo: {"blocca", "nascosto"}}, solo per disegnarla: le luci non cambiano
 
 
 def _posto(d):
@@ -28,7 +28,19 @@ def pulisci(m):
         angolo = int(m.get("angolo", 0)) % 360
     except (TypeError, ValueError, OverflowError):
         angolo = 0
-    return {"attiva": bool(m.get("attiva")), "angolo": angolo, "posti": {str(k): p for k, p in ((k, _posto(v)) for k, v in posti.items()) if p}}
+    return {"attiva": bool(m.get("attiva")), "angolo": angolo, "posti": {str(k): p for k, p in ((k, _posto(v)) for k, v in posti.items()) if p},
+            "livelli": {str(k): x for k, x in ((k, _livello(v)) for k, v in (m["livelli"] if isinstance(m.get("livelli"), dict) else {}).items()) if x},
+            "ordine": ordine(m.get("ordine"))}
+
+
+def _livello(d):
+    """Solo quello che è acceso: un pezzo libero e visibile non occupa posto."""
+    return {k: True for k in ("blocca", "nascosto") if isinstance(d, dict) and d.get(k) is True}
+
+
+def ordine(v):
+    """Dal pezzo che sta davanti a quello in fondo."""
+    return list(dict.fromkeys(x for x in v if isinstance(x, str)))[:200] if isinstance(v, list) else []
 
 
 def pezzi(luci, mouse=False):
@@ -92,6 +104,8 @@ def contraria(m, p):
 def da_mostrare(m, vv):
     def campione(x):                                     # per disegnarli ne bastano 120
         return np.round(x[np.linspace(0, len(x) - 1, min(len(x), 120)).round().astype(int)], 3).tolist()
+    fila = {k: i for i, k in enumerate(m["ordine"])}
+    vv = sorted(vv, key=lambda p: fila.get(p["id"], len(fila)))      # i pezzi nuovi vanno in fondo
     return {"attiva": m["attiva"], "angolo": m["angolo"], "spostata": bool(m["posti"]),
             "pezzi": [{"id": p["id"], "luce": p["luce"], "nome": p["nome"], "corto": p["corto"], "led": p["n"], "da": p["da"], "alto": p["alto"],
-                       "u": campione(p["u"]), "v": campione(p["v"]), **(m["posti"].get(p["id"]) or p["base"])} for p in vv]}
+                       "u": campione(p["u"]), "v": campione(p["v"]), "blocca": False, "nascosto": False, **m["livelli"].get(p["id"], {}), **(m["posti"].get(p["id"]) or p["base"])} for p in vv]}

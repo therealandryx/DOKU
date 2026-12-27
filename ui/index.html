@@ -219,21 +219,52 @@ main{flex:1;-webkit-mask-image:linear-gradient(#0000 12px,#000 40px);mask-image:
 .prof button[aria-pressed=true]{box-shadow:0 0 0 2px var(--rosso)}
 .prof b{display:block;font-weight:600}
 .prof small{display:block;color:var(--tenue);font-size:13px;font-variant-numeric:tabular-nums}
-.map{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px;align-items:start;margin:10px 2px 26px}
-.tela{position:relative;aspect-ratio:16/10;border-radius:14px;background:#080d0d;overflow:hidden;box-shadow:0 0 0 1px var(--bordo);touch-action:none}
+/* La mappa sta tutta in una schermata: testata bassa, il piano prende lo spazio che resta e a scorrere sono solo i livelli */
+body.sumappa:not(.fianco) .parete{height:108px}
+body.sumappa:not(.fianco) .scena{inset:36px 24px 20px;gap:18px}
+body.sumappa:not(.fianco) .insegna{width:50px;height:50px;border-radius:10px}
+body.sumappa:not(.fianco) .adesso{display:flex;align-items:center;gap:28px;max-width:none}
+body.sumappa:not(.fianco) .adesso h1{font-size:24px;flex:0 1 auto;min-width:90px}
+body.sumappa:not(.fianco) .adesso p{display:none}
+body.sumappa:not(.fianco) .comandi{margin:0 0 0 auto;align-items:center;flex:0 1 620px}
+body.sumappa:not(.fianco) .azioni,body.sumappa:not(.fianco) .schede #aggCerca{display:none}
+.sumappa main{overflow:hidden}
+#p-mappa:not([hidden]){height:100%}
+.map{display:grid;grid-template:"posto lato" minmax(0,1fr) "sotto lato" auto/minmax(0,1fr) 270px;gap:14px 20px;height:100%}
+.posto{grid-area:posto;container-type:size;display:grid;place-items:center}
+.sotto{grid-area:sotto;display:flex;align-items:center;gap:10px 26px;flex-wrap:wrap}
+.sotto .dir{display:flex;align-items:center;gap:10px;color:var(--tenue);font-size:14px}
+.sotto #maOrdina{margin-left:auto}
+.tela{position:relative;aspect-ratio:16/10;width:min(100cqw - 2px,160cqh - 3px);border-radius:14px;background:#080d0d;overflow:hidden;box-shadow:0 0 0 1px var(--bordo);touch-action:none}
 .tela canvas{position:absolute;inset:0;width:100%;height:100%}
 .pz{position:absolute;padding:0;border-radius:6px;background:#1c282866;box-shadow:inset 0 0 0 1px #ffffff24;cursor:grab;touch-action:none}
 .pz.tondo{border-radius:50%}
-.pz:hover{box-shadow:inset 0 0 0 1px #ffffff70}
+.pz[hidden]{display:none}
+.pz.fermo{pointer-events:none;background:none;box-shadow:none}
+.pz.qui,.pz:hover{box-shadow:inset 0 0 0 1px #ffffff70}
 .pz:active{cursor:grabbing}
 .pz[aria-pressed=true]{box-shadow:0 0 0 2px var(--testo)}
 .pz i{display:none;position:absolute;right:-12px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;cursor:move;background:radial-gradient(circle,var(--testo) 0 6px,#0c1212 6px 8px,#0000 8.5px)}
-.pz[aria-pressed=true] i{display:block}
-.lato{display:grid;gap:18px;justify-items:start}
-.lato .dir>span,.lato p{color:var(--tenue);font-size:14px}
-.lato .dir>span{display:block;margin-bottom:8px}
+.pz[aria-pressed=true]:not(.fermo) i{display:block}
+.lato{grid-area:lato;display:flex;flex-direction:column;min-height:0;overflow-y:auto;scrollbar-color:var(--bordo) transparent;border-radius:12px;background:var(--piano);box-shadow:inset 0 0 0 1px var(--bordo)}
+.lato p{color:var(--tenue);font-size:14px}
 .lato h3{font-size:16px;font-weight:600;overflow-wrap:anywhere}
-#maPezzo{display:grid;gap:12px;width:100%}
+.livT{flex:none;display:flex;align-items:center;padding:6px 6px 6px 14px;border-bottom:1px solid var(--bordo)}
+.livT h3{flex:1}
+#maLiv{flex:1 1 0;min-height:112px;overflow-y:auto;padding:4px 0;scrollbar-color:var(--bordo) transparent;position:relative}
+.strato{display:flex;align-items:center;height:38px;padding-right:6px}
+.strato:hover{background:var(--alto)}
+.strato.scelto{background:#ffffff1c}
+.strato.preso{background:var(--bordo)}
+.strato .nome{flex:1;min-width:0;height:100%;text-align:left;padding:0 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:6px}
+.strato.via .nome{color:var(--tenue);text-decoration:line-through}
+.strato button:not(.nome),.livT button{flex:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;padding:0;color:#7e938f}
+.strato button:not(.nome):hover,.livT button:hover{background:#ffffff1c;color:var(--testo)}
+.strato button.su,.livT button.su{color:var(--testo)}
+.strato .presa{cursor:grab;touch-action:none;width:26px}
+.strato svg,.livT svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#maPezzo{flex:none;display:grid;gap:10px;padding:12px 14px 14px;border-top:1px solid var(--bordo);justify-items:start}
+#maPezzo .curs{width:100%}#maPezzo .curs:has(:disabled){opacity:.45}
 #maPezzo .curs{max-width:none;display:block}
 .dirmappa{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--tenue);font-size:14px;margin-bottom:8px}
 .dirmappa[hidden]{display:none}
@@ -386,7 +417,8 @@ body.fianco.destra{grid-template:"main par" auto "main sch" minmax(0,1fr)/minmax
 @media(max-width:840px){body:not(.fianco) nav button{padding:0 9px;font-size:16px}}
 @media(max-width:900px){body:not(.fianco) .insegna{width:160px;height:160px}body:not(.fianco) .scena{gap:24px}body:not(.fianco) .adesso h1{font-size:36px}}
 main>section{container-type:inline-size}
-@container(max-width:760px){.crea{grid-template-columns:1fr;gap:24px}.mus,.sch,.map{grid-template-columns:1fr}}
+@container(max-width:760px){.crea{grid-template-columns:1fr;gap:24px}.mus,.sch{grid-template-columns:1fr}}
+@container(max-width:600px){.map{grid-template:"posto" min(62cqw,36vh) "sotto" auto "lato" minmax(0,1fr)/minmax(0,1fr);gap:10px}}
 @container(max-width:600px){.studio{grid-template-columns:1fr}.gruppo .mov{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(max-width:850px){.eff{grid-template-columns:repeat(3,minmax(0,1fr))}.riga{grid-template-columns:1fr auto auto auto;gap:10px 16px}.riga .curs{grid-column:1/-1;grid-row:2;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -611,15 +643,18 @@ main>section{container-type:inline-size}
     <input type="file" id="scFile" accept="image/*,video/*" hidden>
   </section>
 
-  <section id="p-mappa" hidden>
-    <div class="titolo"><h2>La mappa delle tue luci</h2><p>Metti ogni pezzo dove sta davvero: le scene attraversano tutto il setup in ordine.</p></div>
+  <section id="p-mappa" aria-label="La mappa delle tue luci" hidden>
     <div class="map">
-      <div class="tela" id="maTela"><canvas id="maCv"></canvas></div>
-      <div class="lato">
+      <div class="posto"><div class="tela" id="maTela"><canvas id="maCv"></canvas></div></div>
+      <div class="sotto">
         <label class="sw"><input type="checkbox" id="maAttiva">Le luci seguono la mappa</label>
         <div class="dir"><span>Direzione delle animazioni</span><div id="maDir"></div></div>
+        <button class="sec" id="maOrdina">Rimetti in ordine</button>
+      </div>
+      <div class="lato">
+        <div class="livT"><h3>Livelli</h3><button type="button" id="maBlocca"></button><button type="button" id="maVedi"></button></div>
+        <div id="maLiv" role="group" aria-label="Livelli, dal pezzo davanti a quello in fondo"></div>
         <div id="maPezzo"></div>
-        <button class="sec" id="maOrdina">Rimetti tutto in ordine</button>
       </div>
     </div>
   </section>
@@ -895,7 +930,7 @@ function mostra() {
   if (S.avviso) $("stato").textContent += ". C'è un problema: apri Le tue luci";
   cursore($("lum"), Math.round(S.luminosita * 100)); $("lumV").textContent = $("lum").value + "%";
   $("velBox").hidden = !fx[2] || cs; cursore($("vel"), daVel(s.velocita)); const v = +$("vel").value; $("velV").textContent = v < 38 ? "lenta" : v < 70 ? "normale" : "veloce";
-  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina));
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === pagina)); document.body.classList.toggle("sumappa", pagina === "mappa");
   for (const p of ["scene", "colori", "crea", "musica", "cs2", "gta", "schermo", "luci", "mappa"]) $("p-" + p).hidden = p !== pagina;
 
   seCambia("mie", S.mie, () => { viste = viste.filter(q => !$("mie").contains(q.cv)); $("mieBox").hidden = !S.mie.length;
@@ -1121,10 +1156,10 @@ function disegnaMappa() {
   const tinta = p => { const i = Math.round(p * (N - 1)) * 4; return [im.data[i], im.data[i + 1], im.data[i + 2]]; };
   g.fillStyle = "#080d0d"; g.fillRect(0, 0, W, H);
   if (a - da > 1) { const f = g.createLinearGradient(da * c * k, da * s * k, a * c * k, a * s * k); for (let i = 0; i <= 24; i++) f.addColorStop(i / 24, `rgba(${tinta(i / 24)},.2)`); g.fillStyle = f; g.fillRect(0, 0, W, H); }
-  MA.pezzi.forEach((p, i) => { const r = Math.max(2.2 * dpr, Math.min(1.5 * k, p.l * k / Math.max(1, p.alto ? 24 : p.u.length) * .42)), t = tutti[i], solo = p.led === 1 && t.reduce((o, [x, y]) => o + dove(x, y) / t.length, 0);
+  MA.pezzi.map((p, i) => [p, i]).reverse().forEach(([p, i]) => { if (p.nascosto) return; const r = Math.max(2.2 * dpr, Math.min(1.5 * k, p.l * k / Math.max(1, p.alto ? 24 : p.u.length) * .42)), t = tutti[i], solo = p.led === 1 && t.reduce((o, [x, y]) => o + dove(x, y) / t.length, 0);
     for (const [x, y] of t) { const q = tinta(solo === false ? dove(x, y) : solo); g.fillStyle = `rgba(${q},.28)`; g.beginPath(); g.arc(x * k, y * k, r * 2.1, 0, 7); g.fill(); g.fillStyle = `rgb(${q})`; g.beginPath(); g.arc(x * k, y * k, r, 0, 7); g.fill(); } });
   g.font = `${12 * dpr}px Bahnschrift,"Segoe UI",sans-serif`; g.textAlign = "center"; const presi = [];      // i nomi: prima quello scelto, poi gli altri se c'è posto
-  for (const p of [...MA.pezzi].sort((x, y) => (y.id === maSel) - (x.id === maSel))) {
+  for (const p of MA.pezzi.filter(p => !p.nascosto).sort((x, y) => (y.id === maSel) - (x.id === maSel))) {
     const nome = p.corto.length > 24 ? p.corto.slice(0, 23) + "…" : p.corto, w = g.measureText(nome).width, alto = p.forma === "cerchio" ? p.l / 2 : Math.abs(Math.sin(maRad(p.a))) * p.l / 2 + Math.abs(Math.cos(maRad(p.a))) * Math.max(5, p.l * p.alto + 4) / 2;
     const x = Math.max(w / 2 + 6 * dpr, Math.min(W - w / 2 - 6 * dpr, p.x * k)); let y = (p.y + alto) * k + 15 * dpr; if (y > H - 4 * dpr) y = (p.y - alto) * k - 6 * dpr;
     const b = [x - w / 2 - 4, y - 13 * dpr, x + w / 2 + 4, y + 3 * dpr]; if (presi.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
@@ -1135,20 +1170,54 @@ function maMette(p) {                                      /* il pezzo sul piano
   const b = maNodi[p.id], alto = p.forma === "cerchio" ? p.l : Math.max(5, p.l * p.alto + 4), largo = p.forma === "cerchio" ? p.l : p.l + 3;
   b.style.cssText = `left:${p.x / 1.6}%;top:${p.y}%;width:${largo / 1.6}%;height:${alto}%;transform:translate(-50%,-50%) rotate(${p.a}deg)`;
   b.classList.toggle("tondo", p.forma === "cerchio"); b.setAttribute("aria-pressed", p.id === maSel);
+  b.style.zIndex = p.id === maSel ? 999 : MA.pezzi.length - MA.pezzi.indexOf(p); b.hidden = p.nascosto; b.classList.toggle("fermo", p.blocca); b.tabIndex = p.blocca ? -1 : 0;
+}
+/* I livelli: il primo della lista sta davanti. Il lucchetto lo ferma e lascia prendere quello che c'è sotto, l'occhio lo toglie solo dal disegno */
+const maIcone = {
+  lucchetto: '<svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="7.5" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>', aperto: '<svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="7.5" rx="1.5"/><path d="M7 9V6a3 3 0 0 1 5.8-1"/></svg>',
+  occhio: '<svg viewBox="0 0 20 20"><path d="M2.5 10S5.2 5 10 5s7.500 5 7.500 5-2.700 5-7.500 5-7.500-5-7.500-5z"/><circle cx="10" cy="10" r="2.200"/></svg>', chiuso: '<svg viewBox="0 0 20 20"><path d="M2.500 9s2.700 4 7.500 4 7.500-4 7.500-4M5 11.800l-1.200 2M10 13v2.300M15 11.800l1.200 2"/></svg>', presa: '<svg viewBox="0 0 20 20"><path d="M6 7.500h8M6 12.500h8"/></svg>'};
+function maLivello(quali, d) {
+  const v = {}; for (const p of quali) { Object.assign(p, d); v[p.id] = {blocca: p.blocca, nascosto: p.nascosto}; }
+  MA.pezzi.forEach(maMette); maLista(); maPannello(); disegnaMappa(); api.mappa_livelli(v);
+}
+function maOrdine(fine) {                                 /* legge l'ordine dalle righe */
+  const ids = [...$("maLiv").children].map(r => r.dataset.id); MA.pezzi.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); MA.pezzi.forEach(maMette); disegnaMappa(); if (fine) api.mappa_livelli(null, ids);
+}
+function maLista() {
+  const box = $("maLiv"), alto = box.scrollTop, attivo = document.activeElement, dove = box.contains(attivo) && [attivo.closest(".strato").dataset.id, attivo.dataset.k];
+  const tasto = (k, icona, nome, onclick, su) => { const b = el("button", {type: "button", title: nome, ariaLabel: nome, onclick, innerHTML: maIcone[icona]}); b.dataset.k = k; b.classList.toggle("su", !!su); return b; };
+  box.replaceChildren(...MA.pezzi.map(p => {
+    const riga = el("div", {className: "strato"}), nome = el("button", {type: "button", className: "nome", textContent: p.corto, title: `${p.nome}, ${p.led} LED`, onclick: () => maScegli(p.id)}); nome.dataset.k = "nome"; riga.dataset.id = p.id;
+    riga.classList.toggle("scelto", p.id === maSel); riga.classList.toggle("via", p.nascosto); nome.setAttribute("aria-pressed", p.id === maSel);
+    riga.onmouseenter = () => maNodi[p.id].classList.add("qui"); riga.onmouseleave = () => maNodi[p.id].classList.remove("qui");
+    const presa = tasto("presa", "presa", `Trascina ${p.corto} davanti o dietro agli altri`); presa.classList.add("presa");
+    presa.onpointerdown = e => { if (e.button) return; presa.setPointerCapture(e.pointerId); riga.classList.add("preso"); };
+    presa.onpointermove = e => { if (!riga.classList.contains("preso")) return; const r = box.getBoundingClientRect(); if (e.clientY < r.top + 14) box.scrollTop -= 8; else if (e.clientY > r.bottom - 14) box.scrollTop += 8;
+      const altre = [...box.children].filter(x => x !== riga), dopo = altre.find(x => { const q = x.getBoundingClientRect(); return e.clientY < q.top + q.height / 2; }) || null; if (riga.nextSibling !== dopo) { box.insertBefore(riga, dopo); presa.setPointerCapture(e.pointerId); maOrdine(); } };
+    presa.onpointerup = presa.onpointercancel = () => { if (riga.classList.contains("preso")) { riga.classList.remove("preso"); maOrdine(true); } };
+    presa.onkeydown = e => { const su = e.key === "ArrowUp", x = su ? riga.previousSibling : e.key === "ArrowDown" ? riga.nextSibling : null; if (!x) return; e.preventDefault(); su ? x.before(riga) : x.after(riga); presa.focus(); maOrdine(true); };
+    riga.append(presa, nome, tasto("blocca", p.blocca ? "lucchetto" : "aperto", p.blocca ? `Sblocca ${p.corto}` : `Blocca ${p.corto}: non si sposta più`, () => maLivello([p], {blocca: !p.blocca}), p.blocca), tasto("vedi", p.nascosto ? "chiuso" : "occhio", p.nascosto ? `Mostra ${p.corto}` : `Nascondi ${p.corto} dalla mappa: la luce resta accesa`, () => maLivello([p], {nascosto: !p.nascosto}), p.nascosto)); return riga;
+  }));
+  box.scrollTop = alto; if (dove) { const r = [...box.children].find(x => x.dataset.id === dove[0]); if (r) r.querySelector(`[data-k=${dove[1]}]`).focus(); }
+  const tutti = (b, k, si, no, a, c) => { const v = MA.pezzi.length > 0 && MA.pezzi.every(p => p[k]); b.innerHTML = maIcone[v ? si : no]; b.title = b.ariaLabel = v ? a : c; b.classList.toggle("su", v); b.disabled = !MA.pezzi.length; b.onclick = () => maLivello(MA.pezzi, {[k]: !v}); };
+  tutti($("maBlocca"), "blocca", "lucchetto", "aperto", "Sblocca tutti", "Blocca tutti"); tutti($("maVedi"), "nascosto", "chiuso", "occhio", "Mostra tutti", "Nascondi tutti");
 }
 function maCambia(p, d, subito) {
   Object.assign(p, d); p.x = Math.max(0, Math.min(160, p.x)); p.y = Math.max(0, Math.min(100, p.y)); p.l = Math.max(4, Math.min(160, p.l)); p.a = ((Math.round(p.a) % 360) + 360) % 360;
   if (!MA.spostata) { MA.spostata = MA.attiva = true; $("maAttiva").checked = true; toast("Ora le luci seguono la mappa"); }
   maMette(p); if (maPannello.agg) maPannello.agg(); disegnaMappa(); subito ? api.mappa_metti(p.id, maPosto(p)) : manda("mappa_metti", p.id, maPosto(p));
 }
-function maScegli(id) { maSel = id; MA.pezzi.forEach(maMette); maPannello(); disegnaMappa(); }
+function maScegli(id) {
+  maSel = id; MA.pezzi.forEach(maMette); for (const r of $("maLiv").children) { const s = r.dataset.id === id; r.classList.toggle("scelto", s); r.querySelector(".nome").setAttribute("aria-pressed", s); if (s) r.scrollIntoView({block: "nearest"}); }
+  maPannello(); disegnaMappa();
+}
 function maPannello() {
   const p = MA.pezzi.find(x => x.id === maSel); maPannello.agg = null;
-  if (!p) return $("maPezzo").replaceChildren(el("p", {textContent: MA.pezzi.length ? "Trascina un pezzo per spostarlo. Quando lo scegli compare un pallino: tiralo per allungarlo e girarlo." : S.cercando ? "Cerco le tue luci…" : "Non ho trovato luci da mettere sulla mappa. Vai in Le tue luci e premi Cerca di nuovo."}));
-  const cur = (nome, min, max, k, un) => { const b = el("b"), i = el("input", {type: "range", min, max, oninput: () => maCambia(p, {[k]: +i.value}), onchange: () => api.mappa_metti(p.id, maPosto(p))}); return [el("label", {className: "curs"}, el("span", {}, nome + " ", b), i), () => { cursore(i, Math.round(p[k])); b.textContent = Math.round(p[k]) + un; }]; };
-  const [l, lA] = cur("Lunghezza", 4, 160, "l", ""), [a, aA] = cur("Rotazione", 0, 359, "a", "°"), f = el("input", {type: "checkbox", checked: p.forma === "cerchio", onchange: () => maCambia(p, {forma: f.checked ? "cerchio" : "fila"}, true)});
+  if (!p) return $("maPezzo").replaceChildren(el("p", {textContent: MA.pezzi.length ? "Scegli un pezzo qui sopra o sulla mappa, poi trascinalo dove sta davvero. Il pallino lo allunga e lo gira." : S.cercando ? "Cerco le tue luci…" : "Non ho trovato luci da mettere sulla mappa. Vai in Le tue luci e premi Cerca di nuovo."}));
+  const cur = (nome, min, max, k, un) => { const b = el("b"), i = el("input", {type: "range", min, max, disabled: p.blocca, oninput: () => maCambia(p, {[k]: +i.value}), onchange: () => api.mappa_metti(p.id, maPosto(p))}); return [el("label", {className: "curs"}, el("span", {}, nome + " ", b), i), () => { cursore(i, Math.round(p[k])); b.textContent = Math.round(p[k]) + un; }]; };
+  const [l, lA] = cur("Lunghezza", 4, 160, "l", ""), [a, aA] = cur("Rotazione", 0, 359, "a", "°"), f = el("input", {type: "checkbox", checked: p.forma === "cerchio", disabled: p.blocca, onchange: () => maCambia(p, {forma: f.checked ? "cerchio" : "fila"}, true)});
   const tondo = el("label", {className: "sw"}, f, "A cerchio, come una ventola"); tondo.hidden = !!p.alto || p.led < 3;
-  $("maPezzo").replaceChildren(el("h3", {textContent: p.nome}), l, a, tondo, ...(p.luce === "mouse" ? [] : [el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(p.luce, true, p.da, p.id === p.luce ? 0 : p.led); toast("Guarda quale luce lampeggia"); }})]));
+  $("maPezzo").replaceChildren(el("h3", {textContent: p.nome}), ...(p.blocca || p.nascosto ? [el("p", {textContent: p.blocca ? "Bloccato: togli il lucchetto per spostarlo." : "Nascosto sulla mappa, ma la luce resta accesa."})] : []), l, a, tondo, ...(p.luce === "mouse" ? [] : [el("button", {type: "button", className: "sec", textContent: "Falla lampeggiare", onclick: () => { api.lampeggia(p.luce, true, p.da, p.id === p.luce ? 0 : p.led); toast("Guarda quale luce lampeggia"); }})]));
   maPannello.agg = () => { lA(); aA(); }; maPannello.agg();
 }
 async function vediMappa() {
@@ -1168,11 +1237,11 @@ async function vediMappa() {
     b.onkeydown = e => { const d = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1]}[e.key]; if (!d) return; e.preventDefault(); const q = e.shiftKey ? 5 : 1; maCambia(p, {x: p.x + d[0] * q, y: p.y + d[1] * q}); };
     $("maTela").append(b); maMette(p);
   }
-  maPannello(); disegnaMappa();
+  maLista(); maPannello(); disegnaMappa();
 }
 $("maTela").onpointerdown = e => { if (e.target === $("maCv")) maScegli(null); };
 $("maAttiva").onchange = e => { MA.attiva = S.mappa = e.target.checked; MA.spostata = true; api.mappa_usa(e.target.checked, null); };
-$("maOrdina").onclick = async () => { await api.mappa_usa(null, 0, true); maSel = null; const era = MA.attiva; await vediMappa(); MA.spostata = era; toast("Pezzi rimessi in ordine"); };
+$("maOrdina").onclick = async () => { await api.mappa_usa(null, 0, true); maSel = null; const era = MA.attiva; await vediMappa(); MA.spostata = era; toast(MA.pezzi.some(p => p.blocca) ? "Rimessi in ordine, tranne quelli bloccati" : "Pezzi rimessi in ordine"); };
 $("vaiMappa").onclick = () => document.querySelector("[data-p=mappa]").click();
 viste.push({cv: Object.assign($("maCv"), {disegna: disegnaMappa})});
 

@@ -1,5 +1,14 @@
 [
   {
+    "titolo": "Mappa con i livelli",
+    "voci": [
+      "La Mappa ora sta tutta in una schermata: non devi più scorrere su e giù per sistemare i pezzi.",
+      "A destra ci sono i livelli: clicca un nome per scegliere il pezzo, trascina le due righette per metterlo davanti o dietro.",
+      "Il lucchetto blocca un pezzo, così non lo sposti per sbaglio e prendi quello che c'è sotto. L'occhio lo nasconde dalla mappa, ma la luce resta accesa.",
+      "Rimetti in ordine lascia dove sono i pezzi bloccati."
+    ]
+  },
+  {
     "titolo": "Steam: la luce sta dietro",
     "voci": [
       "Le animazioni di Steam ora passano dietro ai riquadri, alla lista dei giochi e alle copertine, non più sopra: si vedono solo negli spazi vuoti.",

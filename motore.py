@@ -318,7 +318,16 @@ class Motore:
     def mappa_usa(self, attiva=None, angolo=None, ordina=False):
         with self.lock:
             m = self.imp["mappa"]
-            self.imp["mappa"] = {"attiva": m["attiva"] if attiva is None else bool(attiva), "angolo": m["angolo"] if angolo is None else int(angolo) % 360, "posti": {} if ordina else m["posti"]}
+            self.imp["mappa"] = {**m, "attiva": m["attiva"] if attiva is None else bool(attiva), "angolo": m["angolo"] if angolo is None else int(angolo) % 360,
+                                 "posti": {k: p for k, p in m["posti"].items() if m["livelli"].get(k, {}).get("blocca")} if ordina else m["posti"]}      # quelli bloccati restano dove sono
+        self.salva()
+
+    def mappa_livelli(self, livelli=None, ordine=None):
+        """Lucchetti e occhi ({pezzo: {"blocca", "nascosto"}}) e chi sta davanti. Cambia solo il disegno, mai le luci."""
+        with self.lock:
+            m = self.imp["mappa"]
+            v = {**m["livelli"], **livelli} if isinstance(livelli, dict) else m["livelli"]
+            self.imp["mappa"] = mappa.pulisci({**m, "livelli": v, "ordine": m["ordine"] if ordine is None else ordine})
         self.salva()
 
     def mappa_pezzi(self):

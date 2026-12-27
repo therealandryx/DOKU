@@ -148,6 +148,9 @@ class Api:
     def mappa_usa(self, attiva=None, angolo=None, ordina=False):
         self._m.mappa_usa(attiva, angolo, ordina)
 
+    def mappa_livelli(self, livelli=None, ordine=None):
+        self._m.mappa_livelli(livelli, ordine)
+
     def lampeggia(self, id, si=True, da=0, n=0):
         for l in self._m.luci():
             if l.id == id:
