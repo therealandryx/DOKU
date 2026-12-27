@@ -21,7 +21,7 @@ import permesso
 import posta
 import ram
 import tuya
-from motore import APP, FILE, PACCO, QUI, Motore, _exe, pulisci
+from motore import APP, FILE, PACCO, QUI, Motore, _exe, aspetto as motore_aspetto, pulisci
 
 
 class Api:
@@ -274,6 +274,10 @@ class Api:
 
     def entrata(self, si):
         self._m.imp["entrata"] = bool(si)
+        self._m.salva()
+
+    def aspetto(self, dati):
+        self._m.imp["aspetto"] = motore_aspetto(dati, self._m.imp["aspetto"])
         self._m.salva()
 
     # ---------- CS2 ----------

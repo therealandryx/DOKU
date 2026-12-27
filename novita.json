@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "Crea i tuoi effetti e cambia aspetto",
+    "voci": [
+      "Nuova pagina Crea: costruisci un effetto a livelli, scegliendo forma, colori, movimento e ritmo. Le luci cambiano mentre lo fai.",
+      "Parti da un esempio, da zero o fattene fare uno a caso. Quelli che salvi li trovi in Scene.",
+      "Con Aspetto, in alto, sposti il menu in alto, a sinistra o a destra e scegli lo stile della finestra: con Luce prende il colore della scena accesa."
+    ]
+  },
+  {
     "titolo": "Anteprima del dissipatore fluida",
     "voci": [
       "Nella pagina Schermo lo sfondo ora scorre fluido, con le scritte sopra. Con gli sfondi ASUS e durante la partita restano le foto, che vanno a scatti.",

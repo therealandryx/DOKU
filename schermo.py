@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 import giri
+from effetti import tavolozza
 import hid                                               # qui in cima: alla chiusura di Python si libera dopo il filo di Schermo (vedi atexit)
 
 PRODOTTO, MARCHE = 0x1C76, (0x0B05, 0x1C75)              # la marca cambia con la versione del firmware, il prodotto no
@@ -667,7 +668,7 @@ class Schermo:
     # ---- lo sfondo DOKU: un video per ogni scena. Quelli delle scene pronte sono in film/neon, gli altri li disegna la finestra
     @staticmethod
     def chiave(s):
-        return hashlib.sha1(json.dumps([s["effetto"], s["colori"], f"{s['velocita']:.2f}"], separators=(",", ":")).encode()).hexdigest()[:10]
+        return hashlib.sha1(json.dumps([s["effetto"], tavolozza(s), f"{s['velocita']:.2f}"], separators=(",", ":")).encode()).hexdigest()[:10]
 
     def _neon_file(self, k):
         f = self.film / "neon" / self._neon[k] if k in self._neon else self.casa / f"doku_neon{k}.mp4"

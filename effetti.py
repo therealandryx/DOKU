@@ -8,6 +8,8 @@ import math
 
 import numpy as np
 
+import livelli
+
 ARCOBALENO = np.array([[255, 30, 30], [255, 200, 0], [40, 230, 60], [0, 200, 255], [60, 60, 255], [200, 40, 255]], float)
 
 
@@ -40,7 +42,14 @@ def _caso(x):
     return h - np.floor(h)
 
 
+def tavolozza(s):
+    """Quello che disegna() vuole al posto dei colori: per gli effetti creati dall'utente, i livelli."""
+    return s["livelli"] if s["effetto"] == "mio" else s["colori"]
+
+
 def disegna(effetto, colori, v, pos, t):
+    if effetto == "mio":
+        return livelli.disegna(colori, v, np.asarray(pos, dtype=float), t)
     c = np.asarray(colori, dtype=float)
     pos = np.asarray(pos, dtype=float)
     n, k, tt, due = len(pos), len(c), t * v, 2 * math.pi

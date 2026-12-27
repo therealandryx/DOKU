@@ -29,7 +29,8 @@ import permesso as perm
 import programmi
 import ram
 import tuya
-from effetti import disegna
+import livelli
+from effetti import disegna, tavolozza
 
 QUI = Path(__file__).resolve().parent
 # nel pacchetto (PyInstaller) OpenRGB sta accanto a DOKU.exe e le impostazioni nel profilo dell'utente
@@ -45,21 +46,32 @@ ARG_OPENRGB = ["--server", "--noautoconnect"]        # senza finestra: non si pu
 LENTISSIMO = 1
 LENTI = (DeviceType.DRAM, DeviceType.KEYBOARD)     # e i monitor, riconosciuti dal nome: con 30 aggiornamenti al secondo si intasano o si sfasano
 BASE = {"acceso": True, "luminosita": 0.8, "alla_chiusura": "spegni", "dispositivi": {}, "mie": [],
-        "entrata": True, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
+        "entrata": True, "aspetto": {"menu": "alto", "stile": "insegna"}, "aggiorna": True, "novita": None, "premio": False, "posta": {}, "guida": False, "msi": None, "mouse": {}, "mouse_giusto": False, "mouse_dpi": {}, "mappa": mappa.BASE, "mouse_segue": False, "tuya": {}, "musica": musica.BASE, "schermo": schermo.BASE, "cs2": {"attivo": True, "morbido": False, "token": ""}, "gta": {"attivo": False, "morbido": False, "dove": -1},
         "scena": {"nome": "Veleno", "effetto": "lava", "colori": [[255, 10, 30], [122, 0, 255], [255, 42, 0]],
                   "velocita": 1.0, "forza": 1.0}}
 EFFETTI = {"fissa", "sfumatura", "respiro", "onda", "aurora", "arcobaleno", "wave", "scia", "supercar", "centro", "scintille",
-           "battito", "fuoco", "pioggia", "cadenti", "temporale", "lava", "riempi", "scontro"}
+           "battito", "fuoco", "pioggia", "cadenti", "temporale", "lava", "riempi", "scontro", "mio"}
+ASPETTI = {"menu": ("alto", "sinistra", "destra"), "stile": ("insegna", "luce")}
 
 
 def pulisci(s):
     """Una scena valida qualunque cosa arrivi (finestra o file)."""
     num = lambda x, a, b, d: min(b, max(a, float(x))) if isinstance(x, (int, float)) else d
     col = [[int(num(v, 0, 255, 0)) for v in c[:3]] for c in (s.get("colori") or []) if isinstance(c, list) and len(c) >= 3][:5]
-    return {"nome": str(s.get("nome") or "La tua luce")[:40],
+    suoi = {}
+    if s.get("effetto") == "mio":                        # creato dall'utente: i colori sono quelli dei suoi livelli
+        suoi = {"livelli": livelli.pulisci(s.get("livelli"))}
+        col = livelli.colori(suoi["livelli"])
+    return {**suoi, "nome": str(s.get("nome") or "La tua luce")[:40],
             "effetto": s.get("effetto") if s.get("effetto") in EFFETTI else "fissa",
             "colori": col or [[255, 10, 30]],
             "velocita": num(s.get("velocita"), 0.2, 3.0, 1.0), "forza": num(s.get("forza"), 0.02, 1.0, 1.0)}
+
+
+def aspetto(d, base=BASE["aspetto"]):
+    """Dove sta il menu e com'è fatta la finestra."""
+    d = d if isinstance(d, dict) else {}
+    return {k: d[k] if d.get(k) in v else base[k] for k, v in ASPETTI.items()}
 
 
 def posizioni(dev):
@@ -187,6 +199,7 @@ class Motore:
         except (OSError, ValueError, AttributeError):
             pass
         self.imp["scena"] = pulisci(self.imp["scena"])
+        self.imp["aspetto"] = aspetto(self.imp["aspetto"])
         self.imp["cs2"] = {**BASE["cs2"], **self.imp["cs2"]}
         self.imp["tuya"] = tuya.pulisci(self.imp["tuya"])
         self.imp["mappa"], self._proiezione = mappa.pulisci(self.imp["mappa"]), (None, {}, {})
@@ -635,7 +648,7 @@ class Motore:
     # ---------- disegno ----------
     def colori(self, pos, ora):
         s = self.imp["scena"]
-        col = disegna(s["effetto"], s["colori"], s["velocita"], pos, ora - self.inizio) * s["forza"]
+        col = disegna(s["effetto"], tavolozza(s), s["velocita"], pos, ora - self.inizio) * s["forza"]
         if self.prima:
             v, inizio, quando = self.prima
             f = (ora - quando) / 0.45
@@ -644,7 +657,7 @@ class Motore:
             else:
                 f = max(0.0, f)
                 f = f * f * (3 - 2 * f)
-                col = disegna(v["effetto"], v["colori"], v["velocita"], pos, ora - inizio) * v["forza"] * (1 - f) + col * f
+                col = disegna(v["effetto"], tavolozza(v), v["velocita"], pos, ora - inizio) * v["forza"] * (1 - f) + col * f
         return col
 
     def mouse_segui(self, si):
@@ -686,13 +699,21 @@ class Motore:
         if p["effetto"] in msi.EFFETTI:
             return p["effetto"], np.array(p["colori"], float), 1.0, p["veloce"], p["contrario"]
         s = self.imp["scena"]
-        if p["effetto"] != "doku" or self.peso > 0 or self.peso_m > 0 or s["effetto"] not in MOSSE:
+        if p["effetto"] != "doku" or self.peso > 0 or self.peso_m > 0 or s["effetto"] not in (*MOSSE, "mio"):
             return None
+        if s["effetto"] == "mio":
+            m = livelli.mossa(s["livelli"], s["velocita"])
+            return m and (m[0], self._tre(m[1], m[0]), s["forza"], *m[2:])
         c = np.array([[255, 0, 0], [0, 255, 0], [0, 0, 255]] if s["effetto"] in ("arcobaleno", "wave") else s["colori"], float)
-        if len(c) == 1 and MOSSE[s["effetto"]] == "onda":
+        return MOSSE[s["effetto"]], self._tre(c, MOSSE[s["effetto"]]), s["forza"], s["velocita"] >= 1, False
+
+    @staticmethod
+    def _tre(c, nome):
+        """I tre colori che la scheda sa tenere."""
+        c = np.asarray(c, float)
+        if len(c) == 1 and nome == "onda":
             c = np.concatenate([c, c * 0.35])
-        c = c[np.linspace(0, len(c) - 1, 3).round().astype(int)] if len(c) > 2 else np.array([c[0], c[-1], (c[0] + c[-1]) / 2])
-        return MOSSE[s["effetto"]], c, s["forza"], s["velocita"] >= 1, False
+        return c[np.linspace(0, len(c) - 1, 3).round().astype(int)] if len(c) > 2 else np.array([c[0], c[-1], (c[0] + c[-1]) / 2])
 
     def tutto(self, pos, ora, scena=None):
         """La scena, la musica oppure il gioco (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
@@ -754,7 +775,7 @@ class Motore:
                 p = punti(d) if l.scheda else PUNTI
                 mossa = self.mossa(p) if l.scheda else None
                 if mossa and l.id in suoi and p["effetto"] == "doku" and mossa[0] == "onda":
-                    mossa = (*mossa[:4], mappa.contraria(self.imp["mappa"], suoi[l.id]))
+                    mossa = (*mossa[:4], mossa[4] != mappa.contraria(self.imp["mappa"], suoi[l.id]))
                 if mossa and self.imp["acceso"] and d.get("attiva", True) and m >= l.lampo:
                     forza = max(1, round(100 * self.imp["luminosita"] * d.get("luminosita", 1.0) * mossa[2]))
                     e = (mossa[0], self._tinta(mossa[1], 1.0).astype(int).tolist(), forza, *mossa[3:])
@@ -848,7 +869,7 @@ class Motore:
             i = self.imp
             return {"acceso": i["acceso"], "luminosita": i["luminosita"], "scena": i["scena"], "inizio": self.inizio,
                     "mie": i["mie"], "alla_chiusura": i["alla_chiusura"], "cercando": self.cercando, "avviso": self.avviso,
-                    "entrata": i["entrata"], "mappa": i["mappa"]["attiva"], "aggiorna": i["aggiorna"], "gioco": self.gioca(), "gta": self.gta.stato(), "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
+                    "entrata": i["entrata"], "aspetto": i["aspetto"], "mappa": i["mappa"]["attiva"], "aggiorna": i["aggiorna"], "gioco": self.gioca(), "gta": self.gta.stato(), "cs2": {**self.cs2.stato(i["cs2"]["attivo"]), "attivo": i["cs2"]["attivo"], "morbido": i["cs2"]["morbido"]},
                     "musica": {**i["musica"], "uscite": self.musica.uscite}, "schermo": self.schermo.stato(), "posta": {**self.posta.stato(), "vista": i["posta"]["vista"]}, "disturbi": self.disturbi, "admin": self.admin, "ram_auto": self.ram_auto, "ram": any(l.ram for l in self.orgb.values()),
                     "luci": [{"id": l.id, "nome": l.nome, "tipo": l.tipo, "led": len(l.pos), "prese": l.prese, "pezzo": l.pezzo, "modi": l.modi,
                               "attiva": True, "luminosita": 1.0, "righe": l.y is not None, "punti": punti(i["dispositivi"].get(l.id, {})) if l.scheda else None,
