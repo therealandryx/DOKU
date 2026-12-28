@@ -16,6 +16,10 @@ public class Info {
     static final Casella[] c = new Casella[6];
     static boolean segno = true, nuovo = true;
     static long sentito;
+    // Tenuti qui e non dentro a main: lì, dopo l'ultimo uso, Android li considera buttati e alla prima pulizia della memoria
+    // cancella i riquadri. Le scritte sparivano a metà partita, col programmino ancora vivo (28/12/2026).
+    static final SurfaceControl[] sc = new SurfaceControl[2];
+    static final Surface[] su = new Surface[2];
 
     static void lettere() {
         for (String r : Lettere.TUTTE) {
@@ -156,8 +160,6 @@ public class Info {
         });
         t.setDaemon(true);
         t.start();
-        SurfaceControl[] sc = new SurfaceControl[2];
-        Surface[] su = new Surface[2];
         SurfaceControl.Transaction tr = new SurfaceControl.Transaction();
         for (int i = 0; i < 2; i++) {
             sc[i] = new SurfaceControl.Builder().setName("doku_info" + i).setBufferSize(w, h).setFormat(PixelFormat.TRANSLUCENT).build();

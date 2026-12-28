@@ -208,6 +208,9 @@ class AdbFinto:
                         u.config, u.presente, u.acceso, u.sordo = None, False, time.monotonic(), time.monotonic() + 18
                         threading.Timer(6, lambda: setattr(u, "presente", True)).start()
                         return
+                    elif c.startswith("exec:dumpsys SurfaceFlinger --list") and qui:
+                        s.sendall(b"OKAY" + (b"4\n" if self.info and self.info_rotta != "sparite" else b"0\n"))
+                        return
                     elif c == "exec:cat /proc/uptime" and qui:
                         s.sendall(b"OKAY" + f"{time.monotonic() - self.usb.acceso:.2f} 1.0\n".encode())
                         return

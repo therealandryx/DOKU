@@ -351,31 +351,56 @@ class Info:
     def __init__(self, adb, jar):
         self.adb, self.jar, self.va, self.errore, self.prove = adb, jar, False, "", 0
         self.s, self.filo, self.ultime, self.quando, self.vivo = None, None, "", 0.0, False
+        self.dopo, self.partite, self.cadute = 0.0, 0.0, 0         # quando si può riprovare, da quando si vedono, quante volte sono sparite
+        self.contano = False                             # l'elenco dei riquadri dello schermo mostra i nostri?
 
     def mostra(self, caselle):
         """Da chiamare a ogni giro durante la partita. Vero se le info si vedono."""
         riga = "C" + "\t".join("\x1f".join(str(x) for x in c) for c in caselle)
-        ora = time.monotonic()
+        ora, s = time.monotonic(), self.s                # s: intanto _guarda può accorgersi che sono sparite
         if not self.vivo:
-            self.vivo, self.prove = True, 0
-        if self.filo is None and not self.va and self.prove < 3:
-            self.prove += 1
+            self.vivo, self.prove, self.dopo = True, 0, 0.0
+        if self.filo is None and not self.va and ora >= self.dopo:
+            self.prove += 1                              # non ci si arrende mai: le prime tre subito, poi una ogni mezzo minuto
+            self.dopo = ora + (0 if self.prove < 3 else 30)
             self.ultime = riga
             self.filo = threading.Thread(target=self._parti, daemon=True)
             self.filo.start()
-        elif self.va and (riga != self.ultime or ora - self.quando > 1):
+        elif self.va and s and (riga != self.ultime or ora - self.quando > 1):
             try:
-                self.s.sendall(((riga if riga != self.ultime else "P") + "\n").encode())
+                s.sendall(((riga if riga != self.ultime else "P") + "\n").encode())
                 self.ultime, self.quando = riga, ora
             except OSError as e:
-                self._cade(e)
+                self._cade(e, s)
         return self.va
 
-    def _cade(self, e):
-        self.va, self.errore = False, f"{type(e).__name__}: {e}"[:160]
-        s, self.s = self.s, None
-        if s:
-            s.close()
+    def _cade(self, e, s):
+        if self.s is not s:                              # già fatto, o partita finita
+            return
+        self.s, self.va, self.errore = None, False, f"{type(e).__name__}: {e}"[:160]
+        self.cadute += 1
+        if time.monotonic() - self.partite > 20:         # hanno funzionato per un po': si riparte subito
+            self.prove, self.dopo = 0, 0.0
+        s.close()
+
+    def _riquadri(self):
+        """Quanti dei nostri riquadri esistono ancora. Quelli "[BBQ]" non contano: restano nell'elenco anche quando non si vede più niente."""
+        return int(self.adb.esegui("dumpsys SurfaceFlinger --list 2>/dev/null | grep doku_info | grep -vc BBQ").strip() or 0)
+
+    def _guarda(self, s):
+        """Il programmino può rispondere anche quando le sue scritte non ci sono più: ogni 5 secondi si chiede allo schermo se le ha ancora."""
+        while self.contano:
+            for _ in range(20):
+                time.sleep(0.25)
+                if self.s is not s:
+                    return
+            try:
+                ci_sono = self._riquadri()
+            except (OSError, ValueError):                # adb occupato: non vuol dire che siano sparite
+                continue
+            if not ci_sono:
+                self._cade(OSError("info sparite dallo schermo"), s)
+                return
 
     def _parti(self):
         s = None
@@ -403,11 +428,18 @@ class Info:
                     break
             else:
                 raise OSError("info disegnate ma non si vedono")
+            if not self.contano:                         # adesso si vedono di sicuro: se l'elenco non le conta, non servirà a niente
+                try:
+                    self.contano = self._riquadri() > 0
+                except (OSError, ValueError):
+                    pass
             s.sendall(b"V\n")
             s.settimeout(2)
             if not self.vivo:                            # nel frattempo la partita è finita
                 raise OSError("partita finita")
-            self.s, self.va, self.errore, self.ultime = s, True, "", ""
+            self.s, self.ultime, self.partite = s, "", time.monotonic()
+            self.va, self.errore = True, ""
+            threading.Thread(target=self._guarda, args=(s,), daemon=True).start()
         except Exception as e:
             if s:
                 s.close()
@@ -794,7 +826,7 @@ class Schermo:
                 f"  risposte dello schermo: {self.risposte}, l'ultima {time.monotonic() - self._sentito:.0f} s fa",
                 f"  CS2: {'sì' if self.imp['cs2'] else 'no'}, animazioni: {len(self.pronti)} di {self.quanti}, sullo schermo: {sopra or 'nessuna'}, errore: {self.errore_cs2 or 'nessuno'}",
                 f"  giri: {'attivi' if self.giri.pronto else 'non attivati'}, prese: {self.giri.prese() or 'non lette'}, scelte: {self.imp['pompa']} {self.imp['ventole']}, errore: {self.giri.errore or 'nessuno'}, letture saltate: {self.giri.saltate} {self.giri.perche}, lettore {'vecchio' if self.giri.vecchio else 'nuovo'}, profilo: {self.imp['profilo']} {self.giri.ventole or 'non detto'}",
-                f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}",
+                f"  info col nostro carattere: {'sì' if self.info.va else 'no'}, errore: {self.info.errore or 'nessuno'}, sparite: {self.info.cadute} volte",
                 "  dal diario dello schermo:", *(f"    {r}" for r in diario)]
 
     # ---- il filo che parla con lo schermo
