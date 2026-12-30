@@ -731,6 +731,17 @@ class Motore:
             c = np.concatenate([c, c * 0.35])
         return c[np.linspace(0, len(c) - 1, 3).round().astype(int)] if len(c) > 2 else np.array([c[0], c[-1], (c[0] + c[-1]) / 2])
 
+    def colore_calmo(self):
+        """Per le strisce che non reggono le animazioni: il primo colore della scena o della musica. In CS2 la squadra, e il rosso con la bomba."""
+        if self.gioca() and self.gioco == "cs2":
+            s = self.cs2.situazione()
+            c = cs2.ROSSO if s["bomba"] is not None else cs2.SQUADRA.get(s["squadra"], cs2.SQUADRA[""])[0]
+            return np.array([c], float)
+        if self.imp["musica"]["attiva"] and not self.gioca():
+            return np.array(musica.per_schermo(self.imp["musica"])["colori"][:1], float)
+        s = self.imp["scena"]
+        return np.array(s["colori"][:1], float) * s["forza"]
+
     def tutto(self, pos, ora, scena=None):
         """La scena, la musica oppure il gioco (che vince su tutti), con una dissolvenza tra l'uno e l'altro."""
         col = self.colori(pos if scena is None else scena, ora) if self.peso < 1 and self.peso_m < 1 else 0.0
@@ -805,7 +816,7 @@ class Motore:
                         c = np.full(3, 255 * int((l.lampo - m) % 2 < 1))
                     else:
                         k = self.livello * self.imp["luminosita"] * d.get("luminosita", 1.0) * d.get("attiva", True)
-                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.uno(ora + (l.scheda.ritardo if l.scheda else 0), dove.get(l.id))
+                        tinta = np.array(p["colori"][:1], float) if p["effetto"] == "fisso" else self.colore_calmo() if getattr(getattr(l, "striscia", None), "calma", False) else self.uno(ora + (l.scheda.ritardo if l.scheda else 0), dove.get(l.id))
                         c = self._tinta(tinta, k)[0]
                     rgb = np.tile(c.astype(int), (len(l.pos), 1))
                     v = l.ultimo and np.frombuffer(l.ultimo, rgb.dtype)[:3]

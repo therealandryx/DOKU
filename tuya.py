@@ -1,6 +1,8 @@
-"""Strisce LED Wi-Fi Tuya (app Smart Life / Tuya Smart), comandate in rete locale con tinytuya. Mai provate su una striscia vera da Andrea.
+"""Strisce LED Wi-Fi Tuya (app Smart Life / Tuya Smart), comandate in rete locale con tinytuya.
 I colori passano SOLO dal comando "musica" (DP 28), fatto per il tempo reale: l'app di Tuya lo manda ogni 300 ms. Mai usare il colore normale
 (DP 24) a tempo con le scene: è un'impostazione che la striscia può salvare in memoria ogni volta.
+Le strisce "calme" (quella di Ale, prova del 30/12/2026: senza DP 22, con 53 e 101) accettano la modalità musica ma ignorano il DP 28 e cambiano solo
+col DP 24: a loro va un colore fermo, mandato solo quando cambia la scena.
 La chiave della striscia resta su questo PC, cifrata da Windows: non va mai in stato(), nel rapporto, nei messaggi o nel repository."""
 import base64
 import colorsys
@@ -98,6 +100,9 @@ def cerca_tutto(noti=()):
     return v, muti
 
 
+CALMA = 1.0                                              # strisce calme: mai più di un colore al secondo
+
+
 def comando(rgb):
     """Un colore per il DP 28: 1 = ci arriva sfumando, poi tinta 0-360, saturazione e luce 0-1000, e il bianco spento."""
     h, s, v = colorsys.rgb_to_hsv(*(max(0, min(255, int(x))) / 255 for x in rgb))
@@ -111,6 +116,7 @@ class Striscia(threading.Thread):
         super().__init__(daemon=True)
         self.id, self._chiave, self.ip, self.versione, self.trovata = id, chiave, ip, versione, trovata
         self.pronta, self.stato, self.ko = False, "Mi collego…", False      # ko: inutile riprovare
+        self.calma = False                               # vero: solo colori fermi, vedi in cima
         self.provata = threading.Event()
         self._voglio, self._basta, self._rifai, self._spegni = None, threading.Event(), False, False
         self._d, self._prima = None, None
@@ -153,8 +159,13 @@ class Striscia(threading.Thread):
         if not {"20", "21", "24"} <= dps.keys():
             d.close()
             raise Guaio("tipo")
+        self.calma = "22" not in dps
         if self._prima is None:
-            self._prima = {"20": dps["20"], "21": dps["21"]}
+            self._prima = {k: dps[k] for k in (("20", "24", "21") if self.calma else ("20", "21"))}
+        if self.calma:
+            d.set_multiple_values({"20": True, "21": "colour"})
+            self._d = d
+            return
         d.set_multiple_values({"20": True, "21": "music"})
         time.sleep(0.2)
         r = (d.status() or {}).get("dps") or {}
@@ -216,7 +227,30 @@ class Striscia(threading.Thread):
         self.provata.set()
         self._chiudi()
 
+    def _manda_calma(self):
+        """Un colore solo quando cambia e si è fermato: né le dissolvenze né un cursore trascinato devono riempire la memoria della striscia."""
+        ultimo, visto, quando, vivo = None, None, 0.0, time.monotonic()
+        while not self._basta.wait(RITMO):
+            if self._rifai or not self._svuota():
+                self._rifai = False
+                self._d.close()
+                return
+            m, c = time.monotonic(), self._voglio and comando(self._voglio)[1:13]
+            fermo, visto = c == visto, c
+            r = None
+            if c and fermo and c != ultimo and m - quando >= CALMA:
+                buio = int(c[8:], 16) < 10               # sotto 10 non scende: la spengo
+                r = self._d.set_multiple_values({"20": False} if buio else {"20": True, "21": "colour", "24": c}, nowait=True)
+                ultimo, quando, vivo = c, m, m
+            elif m - vivo > 5:                           # tiene vivo il collegamento senza scrivere niente
+                r, vivo = self._d.heartbeat(nowait=True), m
+            if r and r.get("Err"):
+                self._d.close()
+                raise Guaio("rete")
+
     def _manda(self):
+        if self.calma:
+            return self._manda_calma()
         ultimo, quando = None, 0.0
         while not self._basta.wait(RITMO):
             if self._rifai or not self._svuota():

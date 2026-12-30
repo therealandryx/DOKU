@@ -1,5 +1,13 @@
 [
   {
+    "titolo": "La striscia della scrivania prende i colori",
+    "voci": [
+      "Alcune strisce Tuya risultavano collegate ma non cambiavano mai colore: ora prendono il colore principale della scena e si spengono con le altre luci.",
+      "In CS2 prendono il colore della tua squadra e diventano rosse quando la bomba è piazzata.",
+      "Questi modelli non possono seguire le animazioni: DOKU cambia colore solo quando serve, per non consumare la memoria della striscia."
+    ]
+  },
+  {
     "titolo": "CS2: le info restano sul dissipatore",
     "voci": [
       "A metà partita vita, colpi e punteggio sparivano dal dissipatore e restavano solo i colori: ora restano fino alla fine.",

@@ -1263,7 +1263,7 @@ async function vediTuya() {
     cerca.onclick = async () => { cerca.disabled = true; cerca.textContent = "Cerco…"; let x; try { x = await api.tuya_cerca(); } catch { x = {errore: "La ricerca non è riuscita: riprova"}; } cerca.disabled = false; cerca.textContent = "Cerca strisce Tuya";
       if (x.errore) return toast(x.errore);
       trovate.replaceChildren(el("div", {className: "punti"}, el("p", {textContent: x.trovate.length ? "Serve la chiave della striscia (Local Key): chiedi ad Andrea come trovarla, ma non mandarla a nessuno. Resta cifrata su questo PC." : "Non ho trovato altri dispositivi Tuya. Controlla che la striscia sia accesa, che funzioni dall'app col Wi-Fi (non solo col Bluetooth) e che sia collegata allo stesso router del PC, non alla rete ospiti. Il PC può stare anche col cavo."})), ...x.trovate.map(scheda)); };
-    r.agg = v => mie.replaceChildren(...v.flatMap(t => [el("p", {textContent: `${t.nome}: ${t.stato || "collegata, segue DOKU"}`}), el("button", {type: "button", className: "sec", textContent: `Togli ${t.nome}`, onclick: async () => { await api.tuya_togli(t.id); S = await api.stato(); mostra(); vediTuya(); }})]));
+    r.agg = v => mie.replaceChildren(...v.flatMap(t => [el("p", {textContent: `${t.nome}: ${t.stato || (t.calma ? "collegata. Prende il colore della scena, ma questo modello non può seguire le animazioni" : "collegata, segue DOKU")}`}), el("button", {type: "button", className: "sec", textContent: `Togli ${t.nome}`, onclick: async () => { await api.tuya_togli(t.id); S = await api.stato(); mostra(); vediTuya(); }})]));
     $("tuya").replaceChildren(r);
   }
   $("tuya").firstChild.agg(v);

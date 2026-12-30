@@ -47,7 +47,7 @@ class Api:
 
     def rapporto(self):
         ok = ram.copia(ram.rapporto(self._m.stato(), self._agg.versione, self._guida, [*self._m.schermo.righe(), *([self._m.posta.riga()] if self._m.imp["posta"]["vista"] else [])],
-                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"], [self._m.gta.riga()]))
+                                  [f"  {l.nome} (versione {l.striscia.versione or '?'}): {l.striscia.stato or 'collegata'}{', colori fermi' if l.striscia.calma else ''}" for l in self._m.tu.values()] + [f"  ultima ricerca: {tuya._esito}"], [self._m.gta.riga()]))
         if ok:
             ram.apri_discord()
         return ok
@@ -220,7 +220,7 @@ class Api:
 
     # ---------- strisce Tuya: la chiave entra e non torna mai indietro ----------
     def tuya_lista(self):
-        return [{"id": k, "nome": l.nome, "stato": l.striscia.stato} for k, l in self._m.tu.items()]
+        return [{"id": k, "nome": l.nome, "stato": l.striscia.stato, "calma": l.striscia.calma} for k, l in self._m.tu.items()]
 
     def tuya_cerca(self):
         try:
